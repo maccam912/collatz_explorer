@@ -1,0 +1,23 @@
+{
+  "name": "collatz-explorer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "lucide": "^0.577.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.60.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4"
+  }
+}

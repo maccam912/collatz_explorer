@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Collatz Explorer</title>
+    <meta name="description" content="Trace a Collatz sequence in binary, one row per step. Explore exact, arbitrary-precision integers with independent horizontal and vertical zoom." />
+    <meta name="theme-color" content="#17181a" />
+    <link rel="icon" type="image/svg+xml" href="./mark.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1><img src="./mark.svg" width="30" height="30" alt="">Collatz Explorer</h1>
+      <div class="legend" aria-label="Cell colors">
+        <span><i class="one"></i>1</span>
+        <span><i class="zero"></i>0</span>
+        <span><i class="empty"></i>Empty</span>
+      </div>
+      <button id="help" aria-label="How it works" title="How it works"><i data-icon="CircleQuestionMark"></i><span>How it works</span></button>
+      <button id="export" class="surface" aria-label="Export PNG" title="Export sequence as PNG"><i data-icon="Download"></i><span>Export PNG</span></button>
+    </header>
+    <main>
+      <aside>
+        <form id="start-form" novalidate>
+          <div class="heading">
+            <label for="start">Starting number</label>
+            <button id="random" type="button" class="accent"><i data-icon="Dices"></i>Random</button>
+          </div>
+          <input id="start" name="n" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="123456789" aria-describedby="error" aria-label="Starting number" />
+          <p id="error" role="alert" hidden></p>
+          <button class="primary" id="run" type="submit" aria-label="Run sequence"><i data-icon="Play"></i>Run<span> sequence</span></button>
+          <div class="examples">
+            Try
+            <button type="button">27</button>
+            <button type="button">871</button>
+            <button type="button">6171</button>
+            <button type="button">837799</button>
+          </div>
+        </form>
+        <div id="shade" hidden></div>
+        <div id="options">
+          <section class="stats">
+            <div class="heading">
+              <h2>Sequence</h2>
+              <span id="state" role="status"></span>
+              <button class="icon mobile" id="close-options" aria-label="Close controls"><i data-icon="X"></i></button>
+            </div>
+            <dl>
+              <div><dt>Steps</dt><dd id="steps"></dd></div>
+              <div><dt>Peak value</dt><dd><button id="peak" title="Inspect the peak row"></button></dd></div>
+              <div><dt>Max bit width</dt><dd id="bits"></dd></div>
+            </dl>
+            <button id="more" class="surface" hidden>Continue sequence</button>
+          </section>
+          <section class="zoom">
+            <div class="heading">
+              <h2>Zoom</h2>
+              <button id="link" aria-pressed="true" title="Toggle linked X and Y zoom" aria-label="Link axes"><i data-icon="Link2"></i><span>Linked</span></button>
+            </div>
+            <div class="axis">
+              <label for="zoom-x"><i data-icon="MoveHorizontal"></i>X</label>
+              <input type="range" id="zoom-x" aria-label="X zoom" step="any" />
+              <output for="zoom-x" id="percent-x"></output>
+            </div>
+            <div class="axis">
+              <label for="zoom-y"><i data-icon="MoveVertical"></i>Y</label>
+              <input type="range" id="zoom-y" aria-label="Y zoom" step="any" />
+              <output for="zoom-y" id="percent-y"></output>
+            </div>
+            <div class="view-actions">
+              <button class="surface" id="fit"><i data-icon="Scan"></i>Fit path</button>
+              <button class="surface" id="reset"><i data-icon="RotateCcw"></i>Reset</button>
+            </div>
+          </section>
+          <section class="switches">
+            <label><i data-icon="Grid2x2"></i>Grid lines<input type="checkbox" id="grid" role="switch" checked /></label>
+            <label><i data-icon="Binary"></i>Row values<input type="checkbox" id="values" role="switch" /></label>
+          </section>
+        </div>
+      </aside>
+      <div id="workspace">
+        <div id="stage">
+          <canvas id="plot" tabindex="0" aria-label="Binary Collatz path, starting at step zero. Use arrow keys to inspect rows or pan, plus and minus to zoom."></canvas>
+          <button class="icon floating" id="expand" title="Expand view" aria-label="Expand view"><i data-icon="Maximize"></i></button>
+          <div class="floating" id="quick-zoom">
+            <button class="icon" id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="Plus"></i></button>
+            <button class="icon" id="minus" title="Zoom out" aria-label="Zoom out"><i data-icon="Minus"></i></button>
+          </div>
+          <div id="notice" role="status" hidden></div>
+        </div>
+        <div id="inspector" hidden>
+          <div class="inspect-title">
+            <button class="icon" id="previous" aria-label="Previous row"><i data-icon="ChevronUp"></i></button>
+            <button class="icon" id="next" aria-label="Next row"><i data-icon="ChevronDown"></i></button>
+            <strong id="inspect-step"></strong><span id="operation"></span>
+            <button class="icon" id="close-inspector" aria-label="Close row inspector"><i data-icon="X"></i></button>
+          </div>
+          <dl aria-live="polite">
+            <div><dt>Decimal</dt><dd id="decimal"></dd></div>
+            <div><dt>Binary</dt><dd id="binary"></dd></div>
+          </dl>
+        </div>
+        <footer>
+          <div class="hints">
+            <span><i data-icon="Hand"></i>Drag to pan</span>
+            <span><i data-icon="Mouse"></i>Scroll to zoom</span>
+            <span><i data-icon="MousePointer2"></i>Click row to inspect</span>
+          </div>
+          <button class="mobile" id="controls" aria-controls="options" aria-expanded="false"><i data-icon="SlidersHorizontal"></i>Controls</button>
+          <div id="position"></div>
+          <button class="icon" id="first" title="First step" aria-label="First step"><i data-icon="ArrowUpToLine"></i></button>
+          <button class="icon" id="last" title="Last step" aria-label="Last step"><i data-icon="ArrowDownToLine"></i></button>
+        </footer>
+      </div>
+    </main>
+    <dialog id="guide" aria-labelledby="guide-heading">
+      <div class="heading">
+        <h2 id="guide-heading">How it works</h2>
+        <button class="icon" id="close-guide" aria-label="Close guide"><i data-icon="X"></i></button>
+      </div>
+      <p>Enter a positive whole number. Each row shows its value in binary, starting with your number at step 0. The rightmost square is the ones place.</p>
+      <div class="legend">
+        <span><i class="one"></i>1</span><span><i class="zero"></i>0</span><span><i class="empty"></i>Empty</span>
+      </div>
+      <p>If the last square is black, the number is even. Divide by 2 to get the next row. If it’s white, the number is odd. Multiply by 3 and add 1. The path stops at 1.</p>
+      <p>For example, 6 traces <strong>6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1</strong>. Long paths pause in batches. Choose <strong>Continue sequence</strong> to compute more rows.</p>
+      <h3>Exploring the path</h3>
+      <ul>
+        <li>Drag to pan. Scroll or pinch to zoom around a point.</li>
+        <li>Choose <strong>Linked</strong> to separate the X and Y sliders. Use <strong>Fit path</strong> to see every step.</li>
+        <li>Select a row or the peak value to inspect its exact digits. Use ↑ and ↓ to step through the path.</li>
+        <li>Export PNG saves the computed path at the current cell proportions, without labels.</li>
+      </ul>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
