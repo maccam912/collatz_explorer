@@ -19,9 +19,11 @@ function cells(ctx: CanvasRenderingContext2D, rows: bigint[], view: View, grid: 
     const top = Math.round(y * ratio + row * h)
     const height = Math.round(y * ratio + (row + 1) * h) - top - gapY
     if (height <= 0) continue
+    const end = view.rowEnd(row)
+    if (end <= left) continue
     const bits = rows[row].toString(2)
-    const start = columns - bits.length
-    for (let col = Math.max(left, start); col < right; col++) {
+    const start = end - bits.length
+    for (let col = Math.max(left, start); col < Math.min(right, end); col++) {
       const px = Math.round(x * ratio + col * w)
       const width = Math.round(x * ratio + (col + 1) * w) - px - gapX
       if (width <= 0) continue
@@ -62,10 +64,13 @@ function rulers(ctx: CanvasRenderingContext2D, view: View, rows: bigint[]) {
   if (y > 30) {
     const step = dx < 7 ? bitEvery : 1
     ctx.textAlign = 'center'
-    const min = Math.max(0, Math.floor((right - width) / dx))
-    const max = Math.min(columns - 1, Math.ceil(right / dx))
+    // Bit zero stays over the starting number's ones place, even when later rows move right.
+    const origin = view.rowEnd(0)
+    const zero = x + origin * dx
+    const min = Math.max(origin - columns, Math.floor((zero - width) / dx))
+    const max = Math.min(origin - 1, Math.ceil(zero / dx))
     for (let bit = Math.ceil(min / step) * step; bit <= max; bit += step) {
-      const px = Math.floor(right - (bit + .5) * dx)
+      const px = Math.floor(zero - (bit + .5) * dx)
       const major = bit % bitEvery === 0
       ctx.fillStyle = major ? '#202122' : '#525252'
       ctx.fillRect(px, y - (major ? 13 : 9), 1, major ? 9 : 5)
@@ -101,7 +106,7 @@ export function paint(canvas: HTMLCanvasElement, path: Sequence, view: View, gri
   rulers(ctx, view, path.rows)
   if (selected !== null && selected >= view.first && selected <= view.last) {
     const y = view.y + view.dy * selected
-    const edge = view.x + view.columns * view.dx
+    const edge = view.edgeX(selected)
     const w = path.rows[selected].toString(2).length * view.dx
     ctx.strokeStyle = ACCENT
     ctx.lineWidth = 2
@@ -111,15 +116,15 @@ export function paint(canvas: HTMLCanvasElement, path: Sequence, view: View, gri
 }
 
 export function exportPath(path: Sequence, view: View, grid: boolean) {
-  const { maxBits, rows } = path
-  const scale = Math.min(1, 16000 / (maxBits * view.dx), 16000 / (rows.length * view.dy),
-    Math.sqrt(16_000_000 / (maxBits * rows.length * view.dx * view.dy)))
+  const { rows } = path
+  const { columns } = view
+  const scale = Math.min(1, 16000 / (columns * view.dx), 16000 / (rows.length * view.dy),
+    Math.sqrt(16_000_000 / (columns * rows.length * view.dx * view.dy)))
   const output = new View()
-  output.columns = maxBits
-  output.rows = rows.length
+  output.layout = view.layout
   output.dx = Math.max(1, Math.floor(view.dx * scale))
   output.dy = Math.max(1, Math.floor(view.dy * scale))
-  output.width = output.dx * maxBits
+  output.width = output.dx * columns
   output.height = output.dy * rows.length
   if (output.width > 16000 || output.height > 16000 || output.width * output.height > 16_000_000) {
     throw new Error('This sequence is too large for a single PNG.')

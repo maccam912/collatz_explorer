@@ -20,7 +20,7 @@
   --accent: #b5f569;
   --gray: #888;
   --mono: 'Geist Mono', monospace;
-  --space: clamp(19px, 6vh - 26px, 32px);
+  --space: clamp(10px, 10vh - 81px, 30px);
   --pad: 24px;
   font: 14px/1.45 Geist, sans-serif;
   background: var(--bg);
@@ -127,6 +127,45 @@ dd { color: var(--bright); text-align: right; font: 475 14px/1.45 var(--mono); o
 #peak { color: inherit; font: inherit; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis }
 #peak:hover, #peak:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px }
 #more { margin-top: 14px; width: 100% }
+.acceleration { border: 0; margin: 16px 0 0; padding: 0; min-width: 0 }
+.acceleration legend { padding: 0; margin-bottom: 8px; color: #dedee0 }
+.acceleration div, .stepper {
+  display: flex;
+  background: #101113;
+  border: 1px solid #393a3e;
+  border-radius: 8px;
+}
+.acceleration div { padding: 3px; gap: 2px }
+.acceleration label {
+  position: relative;
+  flex: 1 0 auto;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 28px;
+  border-radius: 5px;
+  color: #c8c9ce;
+}
+.acceleration input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.acceleration label:hover, .stepper button:hover { background: #28292c }
+.acceleration label:has(:checked) { color: var(--accent); background: #303431 }
+.acceleration label:has(:focus-visible) { outline: 2px solid var(--accent) }
+.shifts .heading { margin-bottom: 10px }
+#clear-shifts { height: 24px }
+#clear-shifts:disabled { color: var(--dim); opacity: .75 }
+.shift { display: flex; justify-content: space-between; align-items: center; color: #dedee0 }
+.shift + .shift { margin-top: 8px }
+.stepper button { width: 36px; height: 32px; border-radius: 6px }
+.stepper input {
+  appearance: textfield;
+  width: 52px;
+  text-align: center;
+  font: 500 14px var(--mono);
+  border-inline: 1px solid var(--line);
+  outline-offset: -2px;
+}
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { appearance: none }
+.stepper button.active { color: var(--accent); background: #b5f56914 }
 .zoom .heading { margin-bottom: 14px }
 #link[aria-pressed=false] { color: #c4c4cb }
 .axis { display: grid; grid-template-columns: 38px 1fr 50px; align-items: center; gap: 10px; height: 31px }
@@ -206,8 +245,8 @@ dialog ul { padding-left: 17px; margin-block: 6px }
 dialog li + li { margin-top: 6px }
 dialog li::marker { color: var(--accent) }
 
-@media (max-height: 790px) {
-  :root { --space: 19px }
+@media (max-height: 940px) {
+  :root { --space: clamp(10px, 10vh - 77px, 17px) }
   header { height: 60px }
   .heading { margin-bottom: 12px }
   .examples, .view-actions { margin-top: 12px }
@@ -215,13 +254,30 @@ dialog li::marker { color: var(--accent) }
   .switches { gap: 14px }
   footer { height: 40px }
 }
-@media (max-height: 705px) {
-  :root { --space: 14px }
+@media (max-height: 870px) {
+  :root { --space: clamp(9px, 10vh - 73px, 14px) }
   #start { height: 41px }
   .primary { height: 38px; margin-top: 8px }
   .examples, .view-actions { margin-top: 10px }
   #start-form .heading, .zoom .heading { margin-bottom: 8px }
   .axis + .axis { margin-top: 3px }
+  .acceleration { margin-top: 11px }
+}
+@media (max-height: 828px) and (min-width: 741px) and (pointer: fine) {
+  .switches { grid-template-columns: auto auto; justify-content: space-between; gap: 4px }
+  .switches svg { display: none }
+  .stats .heading { margin-bottom: 9px }
+  .stats dl { gap: 7px }
+}
+@media (max-height: 767px) and (min-width: 741px) and (pointer: fine) {
+  :root { --space: clamp(8px, 10vh - 64px, 12px) }
+  header { height: 52px }
+  #start { height: 38px }
+  .primary { height: 36px }
+  .examples, .acceleration { margin-top: 8px }
+  .axis { height: 26px }
+  .shifts .heading, .stats .heading { margin-bottom: 6px }
+  .view-actions { margin-top: 7px }
 }
 @media (max-width: 1010px) {
   .hints span:last-child { display: none }
@@ -234,7 +290,7 @@ dialog li::marker { color: var(--accent) }
   #help span { display: none }
 }
 @media (max-width: 479px), (max-width: 740px) and (min-height: 500px) {
-  :root { --pad: 16px; --space: 19px }
+  :root { --pad: 16px; --space: clamp(11px, 10vh - 73px, 19px) }
   main { flex-direction: column }
   header { height: 54px; gap: 12px }
   h1 { font-size: 18px; gap: 9px }
@@ -285,6 +341,10 @@ dialog li::marker { color: var(--accent) }
   footer { height: 48px }
   #position { font-size: 11px; margin-right: 6px }
   #link, #random, .view-actions button, #more, .examples button { min-height: 40px }
+  .acceleration label { line-height: 38px }
+  .stepper button { width: 42px; height: 42px }
+  .stepper input { font-size: 16px }
+  #clear-shifts { height: 40px; margin-block: -8px; min-width: 44px }
   .axis, input[type=range], .switches label { height: 44px }
   input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px }
   input[type=range]::-moz-range-thumb { width: 20px; height: 20px }

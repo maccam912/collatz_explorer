@@ -1,11 +1,31 @@
+import type { Sequence } from './sequence.ts'
+
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 
-/** Canvas coordinates are in CSS pixels. The left edge includes the empty leading cells. */
+/** Each row's exclusive right edge, measured in cells from the leftmost occupied column. */
+export function layoutRows({ rows, maxBits }: Sequence, odd = 0, even = 0) {
+  const ends: number[] = []
+  if (!odd && !even) return { rows: rows.length, columns: maxBits, ends }
+
+  // Accumulate relative to the ones place of step 0, then translate the whole path.
+  let left = 0, right = 0, offset = 0, bits = 0
+  for (let i = 0; i < rows.length; i++) {
+    // Halving an even number always removes one bit, even for very wide inputs.
+    bits = i > 0 && !(rows[i - 1] & 1n) ? bits - 1 : rows[i].toString(2).length
+    ends.push(offset)
+    left = Math.min(left, offset - bits)
+    right = Math.max(right, offset)
+    offset += rows[i] & 1n ? odd : even
+  }
+  for (let i = 0; i < ends.length; i++) ends[i] -= left
+  return { rows: rows.length, columns: right - left, ends }
+}
+
+/** Canvas coordinates are in CSS pixels. */
 export class View {
   width = 1
   height = 1
-  columns = 1
-  rows = 1
+  layout: ReturnType<typeof layoutRows> = { columns: 1, rows: 1, ends: [] }
   base = 1
   x = 0
   y = 0
@@ -14,6 +34,15 @@ export class View {
   values = false
   linked = true
   mode: 'default' | 'fit' | 'custom' = 'default'
+
+  get columns() { return this.layout.columns }
+  get rows() { return this.layout.rows }
+  rowEnd(row: number) { return this.layout.ends[row] ?? this.columns }
+  edgeX(row: number) { return this.x + this.dx * this.rowEnd(row) }
+  onesVisible(row: number) {
+    const edge = this.edgeX(row)
+    return edge > this.left - .5 && edge <= this.width - this.right + .5
+  }
 
   get top() { return this.width < 600 ? 42 : 53 }
   // Leave room for step numbers, ticks and the floating buttons on narrow screens.
@@ -51,8 +80,9 @@ export class View {
 
   private center() {
     const extra = this.availableWidth - this.columns * this.dx
-    // For wide integers start with the low bits visible.
-    this.x = Math.round(this.left + Math.min(extra / 2, extra))
+    // For wide paths start with the low bits of the first row visible.
+    const start = Math.min(0, this.availableWidth - this.rowEnd(0) * this.dx)
+    this.x = Math.round(this.left + (extra < 0 ? start : extra / 2))
     this.y = this.top
   }
 
@@ -85,8 +115,15 @@ export class View {
   get last() { return Math.min(this.rows - 1, Math.ceil((this.height - this.y) / this.dy) - 1) }
 
   reveal(row: number, bits: number) {
-    const leftEdge = this.x + this.dx * (this.columns - bits)
-    if (leftEdge >= this.width - this.right) this.pan(-this.columns * this.dx, 0)
+    const edge = this.edgeX(row)
+    const span = bits * this.dx
+    const right = this.width - this.right
+    if (span <= this.availableWidth) {
+      const shift = clamp(edge, this.left + span, right) - edge
+      if (Math.abs(shift) > .5) this.pan(shift, 0)
+    } else if (edge <= this.left || edge - span >= right) {
+      this.pan(right - edge, 0)
+    }
     const y = this.y + row * this.dy
     if (y < 0) this.pan(0, this.top - y)
     else if (y + this.dy > this.height) this.pan(0, this.height - y - this.dy - 20)

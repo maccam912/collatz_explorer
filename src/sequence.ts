@@ -8,18 +8,27 @@ export function parseStart(text: string): bigint {
   return value
 }
 
-export function nextValue(value: bigint): bigint {
-  return (value & 1n) === 0n ? value >> 1n : 3n * value + 1n
+export type Acceleration = 'off' | 'once' | 'odd'
+
+export function nextValue(value: bigint, acceleration: Acceleration = 'off'): bigint {
+  if ((value & 1n) === 0n) return value >> 1n
+  const next = 3n * value + 1n
+  if (acceleration === 'off') return next
+  if (acceleration === 'once') return next >> 1n
+  // The lowest set bit is the largest power of two dividing next.
+  return next / (next & -next)
 }
 
 export class Sequence {
   readonly rows: bigint[] = []
+  readonly acceleration: Acceleration
   peak: bigint
   maxBits: number
   done = false
 
-  constructor(start: bigint) {
+  constructor(start: bigint, acceleration: Acceleration = 'off') {
     if (start < 1n) throw new RangeError('The starting number must be greater than zero.')
+    this.acceleration = acceleration
     this.peak = start
     this.maxBits = start.toString(2).length
   }
@@ -34,7 +43,7 @@ export class Sequence {
     const oldPeak = this.peak
     let previous = this.rows.at(-1)
     for (let i = 0; i < limit; i++) {
-      const value = previous === undefined ? oldPeak : nextValue(previous)
+      const value = previous === undefined ? oldPeak : nextValue(previous, this.acceleration)
       this.rows.push(value)
       if (value > this.peak) this.peak = value
       if (value === 1n) {
@@ -43,7 +52,7 @@ export class Sequence {
       }
       previous = value
     }
-    // Only the largest value determines the width of the binary grid.
+    // Only displayed values count toward peak and maximum bit width.
     if (this.peak !== oldPeak) this.maxBits = this.peak.toString(2).length
   }
 }

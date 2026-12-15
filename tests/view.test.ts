@@ -1,14 +1,41 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { View } from '../src/view.ts'
+import { View, layoutRows } from '../src/view.ts'
+import { Sequence } from '../src/sequence.ts'
 
 function example(columns = 29, rows = 178) {
   const view = new View()
-  view.columns = columns
-  view.rows = rows
+  view.layout = { columns, rows, ends: [] }
   view.resize(1000, 720)
   return view
 }
+
+test('accelerated odd steps shift once each, even across a batch boundary', () => {
+  const path = new Sequence(6n, 'odd')
+  path.append(2)
+  assert.deepEqual(layoutRows(path, -2, 1), { rows: 2, columns: 4, ends: [3, 4] })
+  path.append(2)
+  // 6 → 3 → 5 → 1, with cumulative offsets 0, 1, -1, -3.
+  assert.deepEqual(layoutRows(path, -2, 1), { rows: 4, columns: 5, ends: [4, 5, 3, 1] })
+  assert.equal(path.maxBits, 3)
+})
+
+test('both ends of a wide shifted path are reachable', () => {
+  const path = new Sequence(1n << 100n)
+  path.append(101)
+  const view = new View()
+  for (const even of [-20, 20]) {
+    view.layout = layoutRows(path, 0, even)
+    view.resize(400, 450)
+    view.reset()
+    for (const [index, row] of [0, 100, 50, 0].entries()) {
+      if (index > 0) view.reveal(row, 101 - row)
+      const edge = view.x + view.rowEnd(row) * view.dx
+      assert.ok(edge <= view.width - view.right && edge > view.left)
+      assert.ok(row >= view.first && row <= view.last)
+    }
+  }
+})
 
 test('the default view starts with square cells and the first row visible', () => {
   const view = example()

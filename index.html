@@ -52,6 +52,36 @@
               <div><dt>Max bit width</dt><dd id="bits"></dd></div>
             </dl>
             <button id="more" class="surface" hidden>Continue sequence</button>
+            <fieldset class="acceleration">
+              <legend>Accelerate odd steps</legend>
+              <div>
+                <label title="Apply 3n + 1"><input type="radio" name="acceleration" value="off" checked>Off</label>
+                <label title="Divide 3n + 1 by 2 once"><input type="radio" name="acceleration" value="once">Halve once</label>
+                <label title="Divide 3n + 1 by 2 until the result is odd"><input type="radio" name="acceleration" value="odd">Until odd</label>
+              </div>
+            </fieldset>
+          </section>
+          <section class="shifts">
+            <div class="heading">
+              <h2>Row shifts</h2>
+              <button id="clear-shifts" class="accent" disabled>Clear</button>
+            </div>
+            <div class="shift">
+              <label for="shift-odd">Odd steps</label>
+              <div class="stepper">
+                <button aria-label="Shift odd steps left"><i data-icon="ArrowLeft"></i></button>
+                <input id="shift-odd" type="number" min="-999" max="999" value="0" title="Cells per odd step. Negative shifts left, positive shifts right.">
+                <button aria-label="Shift odd steps right"><i data-icon="ArrowRight"></i></button>
+              </div>
+            </div>
+            <div class="shift">
+              <label for="shift-even">Even steps</label>
+              <div class="stepper">
+                <button aria-label="Shift even steps left"><i data-icon="ArrowLeft"></i></button>
+                <input id="shift-even" type="number" min="-999" max="999" value="0" title="Cells per even step. Negative shifts left, positive shifts right.">
+                <button aria-label="Shift even steps right"><i data-icon="ArrowRight"></i></button>
+              </div>
+            </div>
           </section>
           <section class="zoom">
             <div class="heading">
@@ -127,6 +157,10 @@
       </div>
       <p>If the last square is black, the number is even. Divide by 2 to get the next row. If it’s white, the number is odd. Multiply by 3 and add 1. The path stops at 1.</p>
       <p>For example, 6 traces <strong>6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1</strong>. Long paths pause in batches. Choose <strong>Continue sequence</strong> to compute more rows.</p>
+      <h3>Accelerate odd steps</h3>
+      <p>After 3n + 1, choose <strong>Halve once</strong> to divide by 2 once, or <strong>Until odd</strong> to keep halving until the result is odd. From 5, the next row is 16 with acceleration off, 8 with one halving, or 1 with all halvings. The stats count only the rows shown.</p>
+      <h3>Row shifts</h3>
+      <p>Use the current number’s parity to move the next row and all rows below it. Negative numbers move left, positive numbers move right, and 0 keeps the same alignment. Each accelerated odd step shifts just once. The top ruler marks 0 above the first row’s ones place.</p>
       <h3>Exploring the path</h3>
       <ul>
         <li>Drag to pan. Scroll or pinch to zoom around a point.</li>

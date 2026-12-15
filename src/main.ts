@@ -1,16 +1,16 @@
 import {
-  ArrowDownToLine, ArrowUpToLine, Binary, ChevronDown, ChevronUp, CircleQuestionMark,
+  ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Binary, ChevronDown, ChevronUp, CircleQuestionMark,
   createElement, Dices, Download, Grid2x2, Hand, Link2, Link2Off, Maximize, Minimize,
   Minus, Mouse, MousePointer2, MoveHorizontal, MoveVertical, Play, Plus, RotateCcw, Scan,
   SlidersHorizontal, X,
 } from 'lucide'
-import { parseStart, Sequence } from './sequence.ts'
-import { View, clamp } from './view.ts'
+import { parseStart, Sequence, type Acceleration } from './sequence.ts'
+import { View, clamp, layoutRows } from './view.ts'
 import { exportPath, paint } from './plot.ts'
 import { enableGestures } from './pointer.ts'
 
 const icons = {
-  ArrowDownToLine, ArrowUpToLine, Binary, ChevronDown, ChevronUp, CircleQuestionMark,
+  ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Binary, ChevronDown, ChevronUp, CircleQuestionMark,
   Dices, Download, Grid2x2, Hand, Link2, Maximize, Minus, Mouse, MousePointer2,
   MoveHorizontal, MoveVertical, Play, Plus, RotateCcw, Scan, SlidersHorizontal, X,
 }
@@ -27,6 +27,14 @@ const error = byId('error')
 const guide = byId<HTMLDialogElement>('guide')
 const link = byId('link')
 const sliders = [byId<HTMLInputElement>('zoom-x'), byId<HTMLInputElement>('zoom-y')]
+const shifts = ['shift-odd', 'shift-even'].map(id => {
+  const field = byId<HTMLInputElement>(id)
+  const left = field.previousElementSibling as HTMLButtonElement
+  const right = field.nextElementSibling as HTMLButtonElement
+  return { field, left, right }
+})
+const clearShifts = byId<HTMLButtonElement>('clear-shifts')
+const oddRule = { off: '3n + 1', once: '(3n + 1) / 2', odd: '3n + 1, then halve until odd' }
 const view = new View()
 let path: Sequence
 let selected: number | null = null
@@ -39,15 +47,19 @@ function draw() {
     paint(plot, path, view, grid.checked, selected)
     const { first, last, rows } = view
     byId('position').textContent = first === last ? 'Step ' + first : 'Steps ' + first + '–' + last + ' of ' + (rows - 1)
-    byId<HTMLButtonElement>('first').disabled = view.y >= 0
-    byId<HTMLButtonElement>('last').disabled = view.y + view.dy * rows <= view.height
+    byId<HTMLButtonElement>('first').disabled = view.y >= 0 && view.onesVisible(0)
+    byId<HTMLButtonElement>('last').disabled = view.y + view.dy * rows <= view.height && view.onesVisible(rows - 1)
     syncSliders()
   })
 }
 
+function visibleSelection() {
+  return selected !== null && selected >= view.first && selected <= view.last ? selected : null
+}
+
 function resize() {
   // Keep a visible selection in view on rotation, but respect a deliberate pan away.
-  const anchor = selected !== null && selected >= view.first && selected <= view.last ? selected : null
+  const anchor = visibleSelection()
   view.resize(plot.clientWidth, plot.clientHeight)
   if (anchor !== null) view.reveal(anchor, path.rows[anchor].toString(2).length)
   if (!byId('shade').hidden && !byId('controls').offsetWidth) showControls(false)
@@ -60,7 +72,7 @@ function inspect(index: number | null) {
   if (selected !== null) {
     const n = path.rows[selected]
     byId('inspect-step').textContent = 'Step ' + selected
-    byId('operation').textContent = n === 1n ? 'End of path' : n % 2n ? 'Odd · 3n + 1' : 'Even · n / 2'
+    byId('operation').textContent = n === 1n ? 'End of path' : n % 2n ? 'Odd · ' + oddRule[path.acceleration] : 'Even · n / 2'
     byId('decimal').textContent = n.toString()
     const bits = n.toString(2)
     byId('binary').textContent = bits
@@ -76,14 +88,34 @@ function moveSelection(by: number) {
   inspect(selected === null ? view.first : clamp(selected + by, 0, view.rows - 1))
 }
 
+function shiftValue(field: HTMLInputElement) {
+  return clamp(Math.trunc(field.valueAsNumber || 0), Number(field.min), Number(field.max))
+}
+
+function updateLayout() {
+  const [odd, even] = shifts.map(({ field, left, right }) => {
+    const n = shiftValue(field)
+    left.classList.toggle('active', n < 0)
+    right.classList.toggle('active', n > 0)
+    left.disabled = n === Number(field.min)
+    right.disabled = n === Number(field.max)
+    return n
+  })
+  clearShifts.disabled = !odd && !even
+  // Keep the row being viewed in place when the path changes width.
+  const anchor = visibleSelection() ?? Math.floor((view.first + view.last) / 2)
+  const end = view.rowEnd(anchor)
+  view.layout = layoutRows(path, odd, even)
+  if (view.mode === 'custom') view.x += (end - view.rowEnd(anchor)) * view.dx
+}
+
 function compute(reset: boolean) {
   // Keep one request bounded even for an unusually wide or non-terminating path.
   const batch = clamp(Math.floor(64_000_000 / path.maxBits), 1, 10_000)
   path.append(batch)
-  view.rows = path.rows.length
-  view.columns = path.maxBits
+  updateLayout()
   byId('steps').textContent = (view.rows - 1).toLocaleString('en-US')
-  byId('bits').textContent = String(view.columns)
+  byId('bits').textContent = String(path.maxBits)
   const peak = path.peak.toString()
   byId('peak').textContent = peak.length > 12 ? peak.slice(0, 6) + '…' + peak.slice(-6) : path.peak.toLocaleString('en-US')
   byId('state').textContent = path.done ? 'Reached 1' : 'Paused'
@@ -102,9 +134,13 @@ function clearError() {
   error.hidden = true
 }
 
+function acceleration() {
+  return document.querySelector<HTMLInputElement>('input[name=acceleration]:checked')!.value as Acceleration
+}
+
 function run(text: string) {
   try {
-    path = new Sequence(parseStart(text))
+    path = new Sequence(parseStart(text), acceleration())
   } catch (e) {
     input.setAttribute('aria-invalid', 'true')
     error.textContent = (e as Error).message
@@ -133,6 +169,38 @@ byId('peak').onclick = () => {
 byId('random').onclick = () => run(String(1 + Math.floor(Math.random() * 999_999_999)))
 for (const example of document.querySelectorAll<HTMLButtonElement>('.examples button')) {
   example.onclick = () => run(example.textContent!)
+}
+
+for (const option of document.querySelectorAll<HTMLInputElement>('input[name=acceleration]')) {
+  option.onchange = () => {
+    // Recompute the displayed sequence without submitting an unfinished edit to the start field.
+    const fit = view.mode === 'fit'
+    path = new Sequence(path.rows[0], acceleration())
+    compute(true)
+    if (fit) view.fit()
+  }
+}
+
+function applyShifts() {
+  updateLayout()
+  resize()
+}
+
+for (const { field, left, right } of shifts) {
+  left.onclick = () => { field.stepDown(); applyShifts() }
+  right.onclick = () => { field.stepUp(); applyShifts() }
+  field.oninput = () => { if (field.validity.valid) applyShifts() }
+  field.onblur = () => {
+    if (!field.value || !field.validity.valid) {
+      field.value = String(shiftValue(field))
+      applyShifts()
+    }
+  }
+  field.onkeydown = event => { if (event.key === 'Enter') field.blur() }
+}
+clearShifts.onclick = () => {
+  for (const { field } of shifts) field.value = '0'
+  applyShifts()
 }
 
 // Use octaves for the sliders so each equal distance doubles the magnification.
@@ -183,8 +251,9 @@ grid.onchange = draw
 values.onchange = () => { view.values = values.checked; resize() }
 
 function jump(last: boolean) {
-  view.pan(0, last ? -view.dy * view.rows : view.dy * view.rows)
   const row = last ? view.rows - 1 : 0
+  const dx = view.onesVisible(row) ? 0 : view.width - view.right - view.edgeX(row)
+  view.pan(dx, last ? -view.dy * view.rows : view.dy * view.rows)
   view.reveal(row, path.rows[row].toString(2).length)
   if (selected !== null) inspect(row)
   draw()

@@ -17,7 +17,7 @@ Open the URL printed by Vite. Enter a positive decimal integer and press Enter o
 
 ## Reading the grid
 
-The first row holds your input at step 0. Each following row takes one ordinary Collatz step, dividing an even number by 2 or applying `3n + 1` to an odd number. The path stops at the first 1. For example, 6 gives 9 rows in 8 steps.
+The first row holds your input at step 0. By default, each following row takes one ordinary Collatz step, dividing an even number by 2 or applying `3n + 1` to an odd number. The path stops at the first 1. For example, 6 gives 9 rows in 8 steps.
 
 ```text
  6    110
@@ -31,7 +31,25 @@ The first row holds your input at step 0. Each following row takes one ordinary 
  1      1
 ```
 
-White squares are ones and black squares are zeros. The ones place stays on the right, with gray space where leading zeros would go. The top ruler counts bit positions from the right and the left ruler counts steps from the top.
+White squares are ones and black squares are zeros. Gray space is empty. The top ruler marks bit 0 at the first row’s ones place. The left ruler counts steps from the top.
+
+### Accelerate odd steps
+
+Changing the mode recomputes the current path. An even input still halves once in every mode. Step count, peak value and maximum bit width reflect the displayed rows.
+
+| Mode | Rule for odd n | Path from 6 |
+| --- | --- | --- |
+| Off (default) | `3n + 1` | 6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1 |
+| Halve once | `(3n + 1) / 2` | 6 → 3 → 5 → 8 → 4 → 2 → 1 |
+| Until odd | Halve `3n + 1` until odd | 6 → 3 → 5 → 1 |
+
+### Row shifts
+
+Use the arrows or enter a whole number of cells from −999 to 999 for odd and even steps separately. Negative moves left, positive moves right, and zero keeps the alignment. **Clear** returns both to zero.
+
+Each step shifts the next row and every row after it. For example, with even set to +1 and odd set to −2, the transition from 6 to 3 moves right one cell. The next step moves left two cells, putting the third row one cell left of the first. An accelerated odd step applies only the odd shift, once. Shifts leave the numbers unchanged and carry through to **Fit path** and **Export PNG**.
+
+### Navigation and export
 
 - Drag to pan. Use the mouse wheel, a pinch, or the + and − buttons to zoom.
 - Click **Linked** to adjust X and Y separately. **Fit path** keeps square cells when linked and uses both available dimensions when unlinked. **Reset** returns to the starting view.

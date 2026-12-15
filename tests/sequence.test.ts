@@ -21,6 +21,7 @@ test('invalid row limits cannot start an unbounded computation', () => {
 
 test('each append continues the path one ordinary step per row', () => {
   const path = new Sequence(6n)
+  assert.equal(path.acceleration, 'off')
   path.append(0)
   assert.deepEqual(path.rows, [])
   path.append(1)
@@ -36,6 +37,30 @@ test('each append continues the path one ordinary step per row', () => {
   assert.deepEqual(path.rows, [6n, 3n, 10n, 5n, 16n, 8n, 4n, 2n, 1n])
   assert.equal(path.peak, 16n)
   assert.equal(path.maxBits, 5)
+  assert.equal(path.done, true)
+})
+
+test('halving once skips the intermediate even value across batches', () => {
+  const path = new Sequence(6n, 'once')
+  path.append(3)
+  assert.deepEqual(path.rows, [6n, 3n, 5n])
+  assert.equal(path.peak, 6n)
+  path.append(10)
+  assert.deepEqual(path.rows, [6n, 3n, 5n, 8n, 4n, 2n, 1n])
+  assert.equal(path.peak, 8n)
+  assert.equal(path.maxBits, 4)
+  assert.equal(path.done, true)
+})
+
+test('halving until odd still takes one step per initial even input', () => {
+  const path = new Sequence(12n, 'odd')
+  path.append(4)
+  assert.deepEqual(path.rows, [12n, 6n, 3n, 5n])
+  assert.equal(path.done, false)
+  path.append(1)
+  assert.deepEqual(path.rows, [12n, 6n, 3n, 5n, 1n])
+  assert.equal(path.peak, 12n)
+  assert.equal(path.maxBits, 4)
   assert.equal(path.done, true)
 })
 
@@ -62,6 +87,9 @@ test('the path from 27 has 111 steps and reaches 9232', () => {
 test('very wide values preserve parity and all bits', () => {
   const power = 1n << 4096n
   assert.equal(nextValue(power + 1n), 3n * power + 4n)
+  const odd = (power - 1n) / 3n
+  assert.equal(nextValue(odd, 'once'), power >> 1n)
+  assert.equal(nextValue(odd, 'odd'), 1n)
   const path = new Sequence(power)
   path.append(5000)
   assert.equal(path.rows.length, 4097)

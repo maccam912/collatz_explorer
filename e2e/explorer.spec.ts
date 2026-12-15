@@ -16,14 +16,9 @@ test('the initial sequence loads without a click', async ({ page }) => {
   await expect(page.locator('#plot')).toBeVisible()
 })
 
-test('6 draws nine right-aligned binary rows with empty gray leading cells', async ({ page }) => {
-  await run(page, '6')
-  await expect(page.locator('#steps')).toHaveText('8')
-  await expect(page.locator('#peak')).toHaveText('16')
-  await page.locator('#fit').click()
-
+async function expectGrid(page: Page, expected: string[]) {
   // Locate the drawn rectangle to sample cell centers independently of zoom or padding.
-  const readCells = () => page.locator('#plot').evaluate((canvas: HTMLCanvasElement) => {
+  const readCells = () => page.locator('#plot').evaluate((canvas: HTMLCanvasElement, { columns, rows }) => {
     const { width, height } = canvas
     const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
     function color(x: number, y: number) {
@@ -44,17 +39,74 @@ test('6 draws nine right-aligned binary rows with empty gray leading cells', asy
         bottom = Math.max(bottom, y)
       }
     }
-    const dx = (right - left + 1) / 5
-    const dy = (bottom - top + 1) / 9
-    return Array.from({ length: 9 }, (_, row) =>
-      Array.from({ length: 5 }, (_, col) =>
+    const dx = (right - left + 1) / columns
+    const dy = (bottom - top + 1) / rows
+    return Array.from({ length: rows }, (_, row) =>
+      Array.from({ length: columns }, (_, col) =>
         color(Math.floor(left + (col + 0.5) * dx), Math.floor(top + (row + 0.5) * dy))
       ).join('')
     )
-  })
-  await expect.poll(readCells).toEqual([
+  }, { columns: expected[0].length, rows: expected.length })
+  await expect.poll(readCells).toEqual(expected)
+}
+
+test('6 draws nine right-aligned binary rows with empty gray leading cells', async ({ page }) => {
+  await run(page, '6')
+  await expect(page.locator('#steps')).toHaveText('8')
+  await expect(page.locator('#peak')).toHaveText('16')
+  await page.locator('#fit').click()
+  await expectGrid(page, [
     '..110', '...11', '.1010', '..101', '10000', '.1000', '..100', '...10', '....1',
   ])
+})
+
+test('odd and even shifts accumulate from the previous row and widen the export', async ({ page }) => {
+  await run(page, '6')
+  await page.locator('#shift-odd').fill('-2')
+  await page.locator('#shift-even').fill('1')
+  await page.locator('#fit').click()
+  await expect(page.locator('#bits')).toHaveText('5')
+  await expectGrid(page, [
+    '....110..', '......11.', '..1010...', '....101..', '10000....',
+    '..1000...', '....100..', '......10.', '........1',
+  ])
+  // The shifted path spans nine columns and nine rows of square cells.
+  const png = await exportPng(page, '6')
+  expect(png.readUInt32BE(16)).toBe(png.readUInt32BE(20))
+})
+
+test('changing acceleration recomputes the displayed rows, stats and inspector', async ({ page }) => {
+  const off = page.getByRole('radio', { name: 'Off' })
+  await expect(off).toBeChecked()
+  await run(page, '6')
+  await page.locator('#start').fill('42')
+  await page.getByRole('radio', { name: 'Halve once' }).check()
+  await expect(page.locator('#start')).toHaveValue('42')
+  await expect(page.locator('#steps')).toHaveText('6')
+  await expect(page.locator('#peak')).toHaveText('8')
+  await expect(page.locator('#bits')).toHaveText('4')
+  await page.locator('#peak').click()
+  await page.locator('#previous').click()
+  await expect(page.locator('#decimal')).toHaveText('5')
+  await expect(page.locator('#operation')).toContainText('(3n + 1) / 2')
+
+  await page.getByRole('radio', { name: 'Until odd' }).check()
+  await expect(page.locator('#steps')).toHaveText('3')
+  await expect(page.locator('#peak')).toHaveText('6')
+  await expect(page.locator('#bits')).toHaveText('3')
+  await expectGrid(page, ['110', '.11', '101', '..1'])
+  await off.check()
+  await expect(page.locator('#steps')).toHaveText('8')
+})
+
+test('first and last can navigate a path wider than the viewport with all rows on screen', async ({ page }) => {
+  await run(page, '6')
+  await page.locator('#shift-even').fill('300')
+  await expect(page.locator('#first')).toBeDisabled()
+  await page.locator('#last').click()
+  await expect(page.locator('#last')).toBeDisabled()
+  await page.locator('#first').click()
+  await expect(page.locator('#first')).toBeDisabled()
 })
 
 test('the row inspector preserves odd inputs beyond the safe integer range', async ({ page }) => {
@@ -98,6 +150,26 @@ test('linked sliders move together and can be adjusted independently', async ({ 
 
 test.describe('phone', () => {
   test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3, viewport: { width: 390, height: 844 } })
+
+  test('touch controls shift each visible transition once and clear both shifts', async ({ page }) => {
+    await run(page, '6')
+    await page.locator('#controls').tap()
+    await page.getByRole('radio', { name: 'Until odd' }).tap()
+    const left = page.getByRole('button', { name: 'Shift odd steps left' })
+    await left.tap()
+    await left.tap()
+    await page.getByRole('button', { name: 'Shift even steps right' }).tap()
+    await expect(page.locator('#shift-odd')).toHaveValue('-2')
+    await expect(page.locator('#shift-even')).toHaveValue('1')
+    await page.locator('#close-options').tap()
+    await expectGrid(page, ['.110.', '...11', '101..', '1....'])
+    await page.locator('#controls').tap()
+    await page.locator('#clear-shifts').tap()
+    await expect(page.locator('#shift-odd')).toHaveValue('0')
+    await expect(page.locator('#shift-even')).toHaveValue('0')
+    await page.locator('#close-options').tap()
+    await expectGrid(page, ['110', '.11', '101', '..1'])
+  })
 
   test('tapping controls changes settings and rotating dismisses the sheet', async ({ page }) => {
     await page.locator('#start').fill('27')
@@ -194,16 +266,21 @@ test('large paths resume without duplicates and give exact digits for the peak',
   await expect(page.locator('#binary')).toHaveText('1')
 })
 
-test('export contains the full path beyond the visible viewport', async ({ page }) => {
+async function exportPng(page: Page, start: string) {
   const event = page.waitForEvent('download')
   await page.locator('#export').click()
   const download = await event
-  expect(download.suggestedFilename()).toBe('collatz-123456789.png')
+  expect(download.suggestedFilename()).toBe(`collatz-${start}.png`)
   const stream = await download.createReadStream()
   const chunks = []
   for await (const chunk of stream) chunks.push(chunk)
   const png = Buffer.concat(chunks)
   expect(png.toString('ascii', 1, 4)).toBe('PNG')
+  return png
+}
+
+test('export contains the full path beyond the visible viewport', async ({ page }) => {
+  const png = await exportPng(page, '123456789')
   // Square cells, 29 bits across and 178 rows down.
   expect(png.readUInt32BE(16) / 29).toBe(png.readUInt32BE(20) / 178)
 })
