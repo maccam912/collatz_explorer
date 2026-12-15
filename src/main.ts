@@ -27,7 +27,6 @@ const error = byId('error')
 const guide = byId<HTMLDialogElement>('guide')
 const link = byId('link')
 const sliders = [byId<HTMLInputElement>('zoom-x'), byId<HTMLInputElement>('zoom-y')]
-const mobile = matchMedia('(max-width: 740px)')
 const view = new View()
 let path: Sequence
 let selected: number | null = null
@@ -47,7 +46,11 @@ function draw() {
 }
 
 function resize() {
+  // Keep a visible selection in view on rotation, but respect a deliberate pan away.
+  const anchor = selected !== null && selected >= view.first && selected <= view.last ? selected : null
   view.resize(plot.clientWidth, plot.clientHeight)
+  if (anchor !== null) view.reveal(anchor, path.rows[anchor].toString(2).length)
+  if (!byId('shade').hidden && !byId('controls').offsetWidth) showControls(false)
   draw()
 }
 
@@ -211,7 +214,6 @@ function showControls(open: boolean) {
 }
 byId('controls').onclick = () => showControls(true)
 byId('close-options').onclick = byId('shade').onclick = () => showControls(false)
-mobile.onchange = () => showControls(false)
 byId('help').onclick = () => guide.showModal()
 byId('close-guide').onclick = () => guide.close()
 

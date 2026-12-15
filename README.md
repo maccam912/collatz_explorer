@@ -36,7 +36,7 @@ White squares are ones and black squares are zeros. The ones place stays on the 
 - Drag to pan. Use the mouse wheel, a pinch, or the + and − buttons to zoom.
 - Click **Linked** to adjust X and Y separately. **Fit path** keeps square cells when linked and uses both available dimensions when unlinked. **Reset** returns to the starting view.
 - Click a row or the peak value to inspect the exact decimal and binary digits. Use ↑ and ↓ to step through the sequence. Home and End jump to the first and last computed rows.
-- On a phone, open **Controls** for stats, zoom sliders, and display options.
+- On a phone, tap a row to inspect it. Open **Controls** for stats, zoom sliders, and display options. In landscape, scroll the sidebar beside the plot to reach these settings.
 - **Export PNG** saves the entire computed grid without rulers or selection. Export reduces cell sizes to fit 16,000 pixels per side and 16 megapixels total. Paths that exceed these limits at one pixel per bit cannot be exported as a single image.
 
 The starting number and every step use JavaScript `BigInt`. The app keeps the generated rows in memory and pauses after up to 10,000 rows per batch, with smaller batches for very wide inputs. Select **Continue sequence** to extend the path. At subpixel zoom, multiple cells can map to one screen pixel. Zoom in or use the inspector to resolve individual bits.
@@ -45,8 +45,9 @@ The starting number and every step use JavaScript `BigInt`. The app keeps the ge
 
 ```sh
 npm test
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run test:browser
+npm run test:browser -- --browser webkit
 npm run build
 npm run preview
 ```

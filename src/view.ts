@@ -16,8 +16,9 @@ export class View {
   mode: 'default' | 'fit' | 'custom' = 'default'
 
   get top() { return this.width < 600 ? 42 : 53 }
-  get left() { return this.width < 600 ? 36 : 70 }
-  get right() { return this.values ? Math.min(175, Math.ceil(this.width * .4)) : this.width < 600 ? 54 : 70 }
+  // Leave room for step numbers, ticks and the floating buttons on narrow screens.
+  get left() { return this.width < 600 ? 22 + 8 * String(this.rows - 1).length : 70 }
+  get right() { return this.values ? Math.min(175, Math.ceil(this.width * .4)) : this.width < 600 ? 60 : 70 }
   get availableWidth() { return Math.max(10, this.width - this.left - this.right) }
   get availableHeight() { return Math.max(10, this.height - this.top - 26) }
   get minScale() { return Math.min(this.base / 16, this.availableWidth / this.columns, this.availableHeight / this.rows) }
