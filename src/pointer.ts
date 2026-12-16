@@ -51,7 +51,7 @@ export function enableGestures(canvas: HTMLCanvasElement, view: View, draw: () =
   })
 
   canvas.addEventListener('pointerup', event => {
-    if (pointers.delete(event.pointerId) && start) pick(view.rowAt(start.y))
+    if (pointers.delete(event.pointerId) && start) pick(view.rowAt(start.x, start.y))
     start = null
   })
   canvas.addEventListener('lostpointercapture', event => {

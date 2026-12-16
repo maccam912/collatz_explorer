@@ -155,6 +155,8 @@ dd { color: var(--bright); text-align: right; font: 475 14px/1.45 var(--mono); o
 #clear-shifts:disabled { color: var(--dim); opacity: .75 }
 .shift { display: flex; justify-content: space-between; align-items: center; color: #dedee0 }
 .shift + .shift { margin-top: 8px }
+.skipped { display: flex; gap: 9px; align-items: center; margin-top: 9px; min-height: 24px; color: #dedee0; cursor: pointer }
+#include-skipped { width: 16px; height: 16px; accent-color: var(--accent) }
 .stepper button { width: 36px; height: 32px; border-radius: 6px }
 .stepper input {
   appearance: textfield;
@@ -164,11 +166,11 @@ dd { color: var(--bright); text-align: right; font: 475 14px/1.45 var(--mono); o
   border-inline: 1px solid var(--line);
   outline-offset: -2px;
 }
-.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { appearance: none }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { appearance: none }
 .stepper button.active { color: var(--accent); background: #b5f56914 }
 .zoom .heading { margin-bottom: 14px }
 #link[aria-pressed=false] { color: #c4c4cb }
-.axis { display: grid; grid-template-columns: 38px 1fr 50px; align-items: center; gap: 10px; height: 31px }
+.axis { display: grid; grid-template-columns: 42px 1fr 72px; align-items: center; gap: 8px; height: 31px }
 .axis + .axis { margin-top: 8px }
 .axis label { color: #d2d3d7; gap: 8px; font: 500 14px var(--mono) }
 .axis svg, .switches svg { color: var(--dim) }
@@ -183,9 +185,12 @@ input[type=range] {
 input[type=range]::-webkit-slider-thumb { appearance: none; background: var(--accent); height: 13px; width: 13px; border-radius: 50% }
 input[type=range]::-moz-range-thumb { background: var(--accent); height: 13px; width: 13px; border-radius: 50%; border: none }
 input[type=range]:hover { filter: brightness(1.08) }
-.view-actions { display: flex; gap: 10px; margin-top: 18px }
-.view-actions button { flex: 1 }
-.view-actions svg { width: 16px; height: 16px }
+.rotation label { font: 13px Geist, sans-serif }
+.degrees { display: flex; align-items: center; background: #101113; color: var(--dim); border: 1px solid #393a3e; border-radius: 6px; padding-right: 5px }
+.degrees:focus-within { border-color: var(--accent) }
+#angle { appearance: textfield; text-align: right; color: var(--bright); font: 13px var(--mono); min-width: 0; height: 27px; outline: none }
+.view-actions { display: flex; gap: 7px; margin-top: 18px }
+.view-actions button { flex: 1 0 auto; padding-inline: 6px }
 .switches { display: grid; gap: 19px }
 .switches label { gap: 11px; color: #dedee0 }
 .switches svg { width: 18px; height: 18px }
@@ -269,7 +274,7 @@ dialog li::marker { color: var(--accent) }
   .stats .heading { margin-bottom: 9px }
   .stats dl { gap: 7px }
 }
-@media (max-height: 767px) and (min-width: 741px) and (pointer: fine) {
+@media (max-height: 789px) and (min-width: 741px) and (pointer: fine) {
   :root { --space: clamp(8px, 10vh - 64px, 12px) }
   header { height: 52px }
   #start { height: 38px }
@@ -345,7 +350,11 @@ dialog li::marker { color: var(--accent) }
   .stepper button { width: 42px; height: 42px }
   .stepper input { font-size: 16px }
   #clear-shifts { height: 40px; margin-block: -8px; min-width: 44px }
-  .axis, input[type=range], .switches label { height: 44px }
+  .axis, input[type=range], .switches label, .skipped { height: 44px }
+  .skipped { margin-top: 3px }
+  #include-skipped { width: 19px; height: 19px }
+  #angle { height: 38px; font-size: 16px }
+  .axis { grid-template-columns: 42px 1fr 84px }
   input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px }
   input[type=range]::-moz-range-thumb { width: 20px; height: 20px }
   .switches { gap: 4px }

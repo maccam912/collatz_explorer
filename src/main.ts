@@ -1,7 +1,7 @@
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Binary, ChevronDown, ChevronUp, CircleQuestionMark,
   createElement, Dices, Download, Grid2x2, Hand, Link2, Link2Off, Maximize, Minimize,
-  Minus, Mouse, MousePointer2, MoveHorizontal, MoveVertical, Play, Plus, RotateCcw, Scan,
+  Minus, Mouse, MousePointer2, MoveHorizontal, MoveVertical, Play, Plus,
   SlidersHorizontal, X,
 } from 'lucide'
 import { parseStart, Sequence, type Acceleration } from './sequence.ts'
@@ -12,7 +12,7 @@ import { enableGestures } from './pointer.ts'
 const icons = {
   ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Binary, ChevronDown, ChevronUp, CircleQuestionMark,
   Dices, Download, Grid2x2, Hand, Link2, Maximize, Minus, Mouse, MousePointer2,
-  MoveHorizontal, MoveVertical, Play, Plus, RotateCcw, Scan, SlidersHorizontal, X,
+  MoveHorizontal, MoveVertical, Play, Plus, SlidersHorizontal, X,
 }
 for (const slot of document.querySelectorAll<HTMLElement>('[data-icon]')) {
   slot.replaceWith(createElement(icons[slot.dataset.icon as keyof typeof icons], { 'aria-hidden': 'true' }))
@@ -26,6 +26,9 @@ const values = byId<HTMLInputElement>('values')
 const error = byId('error')
 const guide = byId<HTMLDialogElement>('guide')
 const link = byId('link')
+const rotation = byId<HTMLInputElement>('rotation')
+const angle = byId<HTMLInputElement>('angle')
+const includeSkipped = byId<HTMLInputElement>('include-skipped')
 const sliders = [byId<HTMLInputElement>('zoom-x'), byId<HTMLInputElement>('zoom-y')]
 const shifts = ['shift-odd', 'shift-even'].map(id => {
   const field = byId<HTMLInputElement>(id)
@@ -45,23 +48,24 @@ function draw() {
   frame = requestAnimationFrame(() => {
     frame = 0
     paint(plot, path, view, grid.checked, selected)
-    const { first, last, rows } = view
-    byId('position').textContent = first === last ? 'Step ' + first : 'Steps ' + first + '–' + last + ' of ' + (rows - 1)
-    byId<HTMLButtonElement>('first').disabled = view.y >= 0 && view.onesVisible(0)
-    byId<HTMLButtonElement>('last').disabled = view.y + view.dy * rows <= view.height && view.onesVisible(rows - 1)
+    const { first, last } = view.visibleRows
+    byId('position').textContent = first > last ? 'Path out of view'
+      : first === last ? 'Step ' + first : 'Steps ' + first + '–' + last + ' of ' + (view.rows - 1)
+    byId<HTMLButtonElement>('first').disabled = view.onesVisible(0)
+    byId<HTMLButtonElement>('last').disabled = view.onesVisible(view.rows - 1)
     syncSliders()
   })
 }
 
 function visibleSelection() {
-  return selected !== null && selected >= view.first && selected <= view.last ? selected : null
+  return selected !== null && view.rowVisible(selected) ? selected : null
 }
 
 function resize() {
   // Keep a visible selection in view on rotation, but respect a deliberate pan away.
   const anchor = visibleSelection()
   view.resize(plot.clientWidth, plot.clientHeight)
-  if (anchor !== null) view.reveal(anchor, path.rows[anchor].toString(2).length)
+  if (anchor !== null) view.reveal(anchor)
   if (!byId('shade').hidden && !byId('controls').offsetWidth) showControls(false)
   draw()
 }
@@ -79,13 +83,13 @@ function inspect(index: number | null) {
     byId<HTMLButtonElement>('previous').disabled = selected === 0
     byId<HTMLButtonElement>('next').disabled = selected === view.rows - 1
     resize()
-    view.reveal(selected, bits.length)
+    view.reveal(selected)
   }
   draw()
 }
 
 function moveSelection(by: number) {
-  inspect(selected === null ? view.first : clamp(selected + by, 0, view.rows - 1))
+  inspect(selected === null ? Math.min(view.visibleRows.first, view.rows - 1) : clamp(selected + by, 0, view.rows - 1))
 }
 
 function shiftValue(field: HTMLInputElement) {
@@ -105,8 +109,12 @@ function updateLayout() {
   // Keep the row being viewed in place when the path changes width.
   const anchor = visibleSelection() ?? Math.floor((view.first + view.last) / 2)
   const end = view.rowEnd(anchor)
-  view.layout = layoutRows(path, odd, even)
-  if (view.mode === 'custom') view.x += (end - view.rowEnd(anchor)) * view.dx
+  view.layout = layoutRows(path, odd, even, includeSkipped.checked)
+  if (view.mode === 'custom') {
+    const origin = view.screen((end - view.rowEnd(anchor)) * view.dx, 0)
+    view.x = origin.x
+    view.y = origin.y
+  }
 }
 
 function compute(reset: boolean) {
@@ -124,7 +132,12 @@ function compute(reset: boolean) {
   byId('more').hidden = path.done
   if (reset) {
     inspect(null)
+    const degrees = view.angle
     view.reset()
+    if (degrees) {
+      view.angle = degrees
+      view.fit()
+    }
   } else if (selected !== null) inspect(selected)
   resize()
 }
@@ -186,6 +199,7 @@ function applyShifts() {
   resize()
 }
 
+includeSkipped.onchange = applyShifts
 for (const { field, left, right } of shifts) {
   left.onclick = () => { field.stepDown(); applyShifts() }
   right.onclick = () => { field.stepUp(); applyShifts() }
@@ -205,6 +219,11 @@ clearShifts.onclick = () => {
 
 // Use octaves for the sliders so each equal distance doubles the magnification.
 function syncSliders() {
+  const degrees = String(Number(view.angle.toFixed(2)))
+  rotation.value = degrees
+  rotation.style.setProperty('--percent', (view.angle + 180) / 3.6 + '%')
+  rotation.setAttribute('aria-valuetext', degrees + '°')
+  if (document.activeElement !== angle) angle.value = degrees
   const min = Math.log2(view.minScale / view.base)
   const max = Math.log2(view.maxScale / view.base)
   sliders.forEach((slider, axis) => {
@@ -223,8 +242,7 @@ function syncSliders() {
 sliders.forEach((slider, axis) => {
   slider.oninput = () => {
     const size = view.base * 2 ** slider.valueAsNumber
-    view.zoom(view.linked || axis === 0 ? size : view.dx, view.linked || axis === 1 ? size : view.dy,
-      undefined, view.first === 0 ? view.y : undefined)
+    view.zoom(view.linked || axis === 0 ? size : view.dx, view.linked || axis === 1 ? size : view.dy)
     draw()
   }
 })
@@ -234,17 +252,33 @@ link.onclick = () => {
   link.setAttribute('aria-pressed', String(view.linked))
   link.replaceChildren(createElement(view.linked ? Link2 : Link2Off), view.linked ? 'Linked' : 'Unlinked')
   if (view.linked && view.mode === 'fit') view.fit()
-  else if (view.linked) view.zoom(view.dx, view.dx, undefined, view.first === 0 ? view.y : undefined)
+  else if (view.linked) view.zoom(view.dx, view.dx)
   else if (view.mode === 'fit') view.mode = 'custom'
   draw()
 }
 
 function zoom(factor: number) {
-  view.zoom(view.dx * factor, view.dy * factor, undefined, view.first === 0 ? view.y : undefined)
+  view.zoom(view.dx * factor, view.dy * factor)
   draw()
 }
 byId('plus').onclick = () => zoom(1.25)
 byId('minus').onclick = () => zoom(.8)
+function rotate(degrees: number) {
+  const anchor = visibleSelection()
+  view.rotate(degrees)
+  if (anchor !== null) view.reveal(anchor)
+  draw()
+}
+rotation.oninput = () => rotate(rotation.valueAsNumber)
+angle.oninput = () => {
+  if (angle.value && angle.validity.valid) rotate(angle.valueAsNumber)
+}
+angle.onblur = () => {
+  if (!angle.value || !angle.validity.valid) rotate(clamp(angle.valueAsNumber || 0, -180, 180))
+  else draw()
+}
+angle.onkeydown = event => { if (event.key === 'Enter') angle.blur() }
+byId('align').onclick = () => { view.align(); draw() }
 byId('fit').onclick = () => { view.fit(); draw() }
 byId('reset').onclick = () => { view.reset(); draw() }
 grid.onchange = draw
@@ -252,9 +286,7 @@ values.onchange = () => { view.values = values.checked; resize() }
 
 function jump(last: boolean) {
   const row = last ? view.rows - 1 : 0
-  const dx = view.onesVisible(row) ? 0 : view.width - view.right - view.edgeX(row)
-  view.pan(dx, last ? -view.dy * view.rows : view.dy * view.rows)
-  view.reveal(row, path.rows[row].toString(2).length)
+  view.reveal(row, true)
   if (selected !== null) inspect(row)
   draw()
 }

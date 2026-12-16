@@ -75,10 +75,17 @@ test('odd and even shifts accumulate from the previous row and widen the export'
   expect(png.readUInt32BE(16)).toBe(png.readUInt32BE(20))
 })
 
-test('both acceleration modes preserve bit alignment across skipped halvings', async ({ page }) => {
+test('shifting for skipped halvings is opt-in and reversible across acceleration modes', async ({ page }) => {
   await run(page, '13')
+  const includeSkipped = page.locator('#include-skipped')
+  await expect(includeSkipped).not.toBeChecked()
   await page.locator('#shift-even').fill('-1')
   await page.getByRole('radio', { name: 'Halve once' }).check()
+  await expectGrid(page, [
+    '..1101', '.10100', '.1010.', '.101..',
+    '1000..', '100...', '10....', '1.....',
+  ])
+  await includeSkipped.check()
   await expectGrid(page, [
     '....1101', '..10100.', '..1010..', '..101...',
     '1000....', '100.....', '10......', '1.......',
@@ -87,6 +94,8 @@ test('both acceleration modes preserve bit alignment across skipped halvings', a
   // 40 → 20 → 10 → 5 removes three bits, and 16 → 8 → 4 → 2 → 1 removes four.
   await page.getByRole('radio', { name: 'Until odd' }).check()
   await expectGrid(page, ['....1101', '..101...', '1.......'])
+  await includeSkipped.uncheck()
+  await expectGrid(page, ['1101', '.101', '...1'])
 })
 
 test('changing acceleration recomputes the displayed rows, stats and inspector', async ({ page }) => {
@@ -169,6 +178,7 @@ test.describe('phone', () => {
     await run(page, '6')
     await page.locator('#controls').tap()
     await page.getByRole('radio', { name: 'Until odd' }).tap()
+    await page.locator('#include-skipped').tap()
     const left = page.getByRole('button', { name: 'Shift odd steps left' })
     await left.tap()
     await left.tap()

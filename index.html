@@ -78,14 +78,15 @@
               <label for="shift-even">Even steps</label>
               <div class="stepper">
                 <button aria-label="Shift even steps left"><i data-icon="ArrowLeft"></i></button>
-                <input id="shift-even" type="number" min="-999" max="999" value="0" title="Cells per halving, including skipped halvings. Use −1 to keep surviving bits aligned.">
+                <input id="shift-even" type="number" min="-999" max="999" value="0" title="Cells per even step. Use −1 to keep surviving bits aligned.">
                 <button aria-label="Shift even steps right"><i data-icon="ArrowRight"></i></button>
               </div>
             </div>
+            <label class="skipped"><input type="checkbox" id="include-skipped">Include skipped halvings</label>
           </section>
           <section class="zoom">
             <div class="heading">
-              <h2>Zoom</h2>
+              <h2>Zoom &amp; rotation</h2>
               <button id="link" aria-pressed="true" title="Toggle linked X and Y zoom" aria-label="Link axes"><i data-icon="Link2"></i><span>Linked</span></button>
             </div>
             <div class="axis">
@@ -98,9 +99,17 @@
               <input type="range" id="zoom-y" aria-label="Y zoom" step="any" />
               <output for="zoom-y" id="percent-y"></output>
             </div>
+            <div class="axis rotation">
+              <label for="rotation">Rotate</label>
+              <input type="range" id="rotation" min="-180" max="180" value="0" step="1">
+              <div class="degrees">
+                <input type="number" id="angle" aria-label="Rotation in degrees" min="-180" max="180" step="any" value="0">°
+              </div>
+            </div>
             <div class="view-actions">
-              <button class="surface" id="fit"><i data-icon="Scan"></i>Fit path</button>
-              <button class="surface" id="reset"><i data-icon="RotateCcw"></i>Reset</button>
+              <button class="surface" id="align" title="Rotate and fit the path along the longer side of the view">Align path</button>
+              <button class="surface" id="fit">Fit path</button>
+              <button class="surface" id="reset">Reset</button>
             </div>
           </section>
           <section class="switches">
@@ -160,14 +169,15 @@
       <h3>Accelerate odd steps</h3>
       <p>After 3n + 1, choose <strong>Halve once</strong> to divide by 2 once, or <strong>Until odd</strong> to keep halving until the result is odd. From 5, the next row is 16 with acceleration off, 8 with one halving, or 1 with all halvings. The stats count only the rows shown.</p>
       <h3>Row shifts</h3>
-      <p>Each 3n + 1 adds the <strong>Odd steps</strong> shift. Each halving adds the <strong>Even steps</strong> shift, including halvings skipped by acceleration. Shifts add up across rows. Negative values move left and positive values move right.</p>
-      <p>Set <strong>Even steps</strong> to −1 to keep the remaining bits in their columns as trailing zeros drop away. Three halvings then move the row three cells left. The top ruler marks 0 above the first row’s ones place.</p>
+      <p>By default, each row shifts the next row according to its parity. Shifts add up. Negative values move left and positive values move right.</p>
+      <p>Check <strong>Include skipped halvings</strong> to add the even shift for every division by 2 inside an accelerated odd step. With <strong>Even steps</strong> set to −1, three halvings move the row three cells left, keeping the surviving bits aligned.</p>
       <h3>Exploring the path</h3>
       <ul>
         <li>Drag to pan. Scroll or pinch to zoom around a point.</li>
-        <li>Choose <strong>Linked</strong> to separate the X and Y sliders. Use <strong>Fit path</strong> to see every step.</li>
+        <li>Choose <strong>Align path</strong> to straighten a diagonal along the longer side of the plot. Use <strong>Rotate</strong> or enter an angle to adjust it. Positive angles turn clockwise.</li>
+        <li>Choose <strong>Linked</strong> to separate the X and Y sliders. <strong>Fit path</strong> shows every step at the current angle. <strong>Reset</strong> restores the original angle and zoom.</li>
         <li>Select a row or the peak value to inspect its exact digits. Use ↑ and ↓ to step through the path.</li>
-        <li>Export PNG saves the computed path at the current cell proportions, without labels.</li>
+        <li>Export PNG saves the full path at the current angle without labels.</li>
       </ul>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
