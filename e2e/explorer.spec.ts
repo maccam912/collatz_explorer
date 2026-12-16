@@ -75,6 +75,20 @@ test('odd and even shifts accumulate from the previous row and widen the export'
   expect(png.readUInt32BE(16)).toBe(png.readUInt32BE(20))
 })
 
+test('both acceleration modes preserve bit alignment across skipped halvings', async ({ page }) => {
+  await run(page, '13')
+  await page.locator('#shift-even').fill('-1')
+  await page.getByRole('radio', { name: 'Halve once' }).check()
+  await expectGrid(page, [
+    '....1101', '..10100.', '..1010..', '..101...',
+    '1000....', '100.....', '10......', '1.......',
+  ])
+
+  // 40 → 20 → 10 → 5 removes three bits, and 16 → 8 → 4 → 2 → 1 removes four.
+  await page.getByRole('radio', { name: 'Until odd' }).check()
+  await expectGrid(page, ['....1101', '..101...', '1.......'])
+})
+
 test('changing acceleration recomputes the displayed rows, stats and inspector', async ({ page }) => {
   const off = page.getByRole('radio', { name: 'Off' })
   await expect(off).toBeChecked()
@@ -151,7 +165,7 @@ test('linked sliders move together and can be adjusted independently', async ({ 
 test.describe('phone', () => {
   test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3, viewport: { width: 390, height: 844 } })
 
-  test('touch controls shift each visible transition once and clear both shifts', async ({ page }) => {
+  test('touch controls combine odd shifts with every halving and clear both shifts', async ({ page }) => {
     await run(page, '6')
     await page.locator('#controls').tap()
     await page.getByRole('radio', { name: 'Until odd' }).tap()
@@ -162,7 +176,7 @@ test.describe('phone', () => {
     await expect(page.locator('#shift-odd')).toHaveValue('-2')
     await expect(page.locator('#shift-even')).toHaveValue('1')
     await page.locator('#close-options').tap()
-    await expectGrid(page, ['.110.', '...11', '101..', '1....'])
+    await expectGrid(page, ['110..', '..11.', '101..', '....1'])
     await page.locator('#controls').tap()
     await page.locator('#clear-shifts').tap()
     await expect(page.locator('#shift-odd')).toHaveValue('0')

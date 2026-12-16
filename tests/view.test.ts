@@ -10,14 +10,31 @@ function example(columns = 29, rows = 178) {
   return view
 }
 
-test('accelerated odd steps shift once each, even across a batch boundary', () => {
+test('accelerated shifts include each halving across a batch boundary', () => {
   const path = new Sequence(6n, 'odd')
   path.append(2)
   assert.deepEqual(layoutRows(path, -2, 1), { rows: 2, columns: 4, ends: [3, 4] })
   path.append(2)
-  // 6 → 3 → 5 → 1, with cumulative offsets 0, 1, -1, -3.
-  assert.deepEqual(layoutRows(path, -2, 1), { rows: 4, columns: 5, ends: [4, 5, 3, 1] })
+  // 6 → 3 → 5 → 1 includes one, one and four halvings respectively.
+  assert.deepEqual(layoutRows(path, -2, 1), { rows: 4, columns: 5, ends: [3, 4, 3, 5] })
   assert.equal(path.maxBits, 3)
+})
+
+test('13 → 40 → 20 → 10 → 5 shifts by three even steps in every mode', () => {
+  for (const mode of ['off', 'once', 'odd'] as const) {
+    const path = new Sequence(13n, mode)
+    path.append(10)
+    for (const even of [1, -2, 0]) {
+      const { ends } = layoutRows(path, 2, even)
+      assert.equal(ends[path.rows.indexOf(5n)] - ends[0], 2 + 3 * even)
+    }
+  }
+})
+
+test('until odd counts halvings beyond the range of floating point numbers', () => {
+  const path = new Sequence(((1n << 4096n) - 1n) / 3n, 'odd')
+  path.append(2)
+  assert.deepEqual(layoutRows(path, 0, -1), { rows: 2, columns: 4097, ends: [4097, 1] })
 })
 
 test('both ends of a wide shifted path are reachable', () => {

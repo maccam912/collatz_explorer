@@ -10,17 +10,24 @@ export function parseStart(text: string): bigint {
 
 export type Acceleration = 'off' | 'once' | 'odd'
 
-export function nextValue(value: bigint, acceleration: Acceleration = 'off'): bigint {
-  if ((value & 1n) === 0n) return value >> 1n
+function nextStep(value: bigint, acceleration: Acceleration) {
+  if ((value & 1n) === 0n) return { value: value >> 1n, halvings: 1 }
   const next = 3n * value + 1n
-  if (acceleration === 'off') return next
-  if (acceleration === 'once') return next >> 1n
-  // The lowest set bit is the largest power of two dividing next.
-  return next / (next & -next)
+  if (acceleration === 'off') return { value: next, halvings: 0 }
+  if (acceleration === 'once') return { value: next >> 1n, halvings: 1 }
+  // The lowest set bit is 2^k, where k is the number of halvings.
+  const divisor = next & -next
+  return { value: next / divisor, halvings: divisor.toString(2).length - 1 }
+}
+
+export function nextValue(value: bigint, acceleration: Acceleration = 'off'): bigint {
+  return nextStep(value, acceleration).value
 }
 
 export class Sequence {
   readonly rows: bigint[] = []
+  /** Divisions by two taken to reach each row, including those folded into an odd step. */
+  readonly halvings: number[] = []
   readonly acceleration: Acceleration
   peak: bigint
   maxBits: number
@@ -43,8 +50,11 @@ export class Sequence {
     const oldPeak = this.peak
     let previous = this.rows.at(-1)
     for (let i = 0; i < limit; i++) {
-      const value = previous === undefined ? oldPeak : nextValue(previous, this.acceleration)
+      const { value, halvings } = previous === undefined
+        ? { value: oldPeak, halvings: 0 }
+        : nextStep(previous, this.acceleration)
       this.rows.push(value)
+      this.halvings.push(halvings)
       if (value > this.peak) this.peak = value
       if (value === 1n) {
         this.done = true

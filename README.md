@@ -47,7 +47,9 @@ Changing the mode recomputes the current path. An even input still halves once i
 
 Use the arrows or enter a whole number of cells from −999 to 999 for odd and even steps separately. Negative moves left, positive moves right, and zero keeps the alignment. **Clear** returns both to zero.
 
-Each step shifts the next row and every row after it. For example, with even set to +1 and odd set to −2, the transition from 6 to 3 moves right one cell. The next step moves left two cells, putting the third row one cell left of the first. An accelerated odd step applies only the odd shift, once. Shifts leave the numbers unchanged and carry through to **Fit path** and **Export PNG**.
+Shifts accumulate across rows. Each `3n + 1` adds the odd shift once, and each division by 2 adds the even shift, including any halvings skipped by acceleration. For example, **Until odd** takes 13 to 5 via 40 → 20 → 10 → 5. With odd set to 0 and even set to +1, the row for 5 moves three cells right. **Halve once** spreads the same movement across three rows.
+
+Set **Even steps** to −1 to keep the surviving bits in the same columns as each halving drops a trailing zero. Shifts leave the numbers unchanged and carry through to **Fit path** and **Export PNG**.
 
 ### Navigation and export
 

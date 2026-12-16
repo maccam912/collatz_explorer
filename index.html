@@ -78,7 +78,7 @@
               <label for="shift-even">Even steps</label>
               <div class="stepper">
                 <button aria-label="Shift even steps left"><i data-icon="ArrowLeft"></i></button>
-                <input id="shift-even" type="number" min="-999" max="999" value="0" title="Cells per even step. Negative shifts left, positive shifts right.">
+                <input id="shift-even" type="number" min="-999" max="999" value="0" title="Cells per halving, including skipped halvings. Use −1 to keep surviving bits aligned.">
                 <button aria-label="Shift even steps right"><i data-icon="ArrowRight"></i></button>
               </div>
             </div>
@@ -160,7 +160,8 @@
       <h3>Accelerate odd steps</h3>
       <p>After 3n + 1, choose <strong>Halve once</strong> to divide by 2 once, or <strong>Until odd</strong> to keep halving until the result is odd. From 5, the next row is 16 with acceleration off, 8 with one halving, or 1 with all halvings. The stats count only the rows shown.</p>
       <h3>Row shifts</h3>
-      <p>Use the current number’s parity to move the next row and all rows below it. Negative numbers move left, positive numbers move right, and 0 keeps the same alignment. Each accelerated odd step shifts just once. The top ruler marks 0 above the first row’s ones place.</p>
+      <p>Each 3n + 1 adds the <strong>Odd steps</strong> shift. Each halving adds the <strong>Even steps</strong> shift, including halvings skipped by acceleration. Shifts add up across rows. Negative values move left and positive values move right.</p>
+      <p>Set <strong>Even steps</strong> to −1 to keep the remaining bits in their columns as trailing zeros drop away. Three halvings then move the row three cells left. The top ruler marks 0 above the first row’s ones place.</p>
       <h3>Exploring the path</h3>
       <ul>
         <li>Drag to pan. Scroll or pinch to zoom around a point.</li>

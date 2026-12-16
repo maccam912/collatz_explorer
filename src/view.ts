@@ -3,19 +3,20 @@ import type { Sequence } from './sequence.ts'
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 
 /** Each row's exclusive right edge, measured in cells from the leftmost occupied column. */
-export function layoutRows({ rows, maxBits }: Sequence, odd = 0, even = 0) {
+export function layoutRows({ rows, halvings, maxBits }: Sequence, odd = 0, even = 0) {
   const ends: number[] = []
   if (!odd && !even) return { rows: rows.length, columns: maxBits, ends }
 
   // Accumulate relative to the ones place of step 0, then translate the whole path.
   let left = 0, right = 0, offset = 0, bits = 0
   for (let i = 0; i < rows.length; i++) {
+    const fromOdd = i > 0 && (rows[i - 1] & 1n) !== 0n
+    offset += (fromOdd ? odd : 0) + halvings[i] * even
     // Halving an even number always removes one bit, even for very wide inputs.
-    bits = i > 0 && !(rows[i - 1] & 1n) ? bits - 1 : rows[i].toString(2).length
+    bits = i === 0 || fromOdd ? rows[i].toString(2).length : bits - 1
     ends.push(offset)
     left = Math.min(left, offset - bits)
     right = Math.max(right, offset)
-    offset += rows[i] & 1n ? odd : even
   }
   for (let i = 0; i < ends.length; i++) ends[i] -= left
   return { rows: rows.length, columns: right - left, ends }
