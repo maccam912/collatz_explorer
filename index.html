@@ -24,12 +24,18 @@
       <aside>
         <form id="start-form" novalidate>
           <div class="heading">
-            <label for="start">Starting number</label>
+            <label for="start">Starting number<span class="pair-only">s</span></label>
             <button id="random" type="button" class="accent"><i data-icon="Dices"></i>Random</button>
           </div>
-          <input id="start" name="n" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="123456789" aria-describedby="error" aria-label="Starting number" />
+          <div class="start-fields">
+            <label><span class="badge pair-only">A</span><input id="start" name="n" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="123456789" aria-describedby="error" aria-label="Starting number" /></label>
+            <label class="pair-only"><span class="badge b">B</span><input id="start-b" name="b" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="31" aria-describedby="error" aria-label="Second starting number" /></label>
+          </div>
           <p id="error" role="alert" hidden></p>
-          <button class="primary" id="run" type="submit" aria-label="Run sequence"><i data-icon="Play"></i>Run<span> sequence</span></button>
+          <div class="run-actions">
+            <button class="primary" id="run" type="submit" aria-label="Run sequence"><i data-icon="Play"></i>Run</button>
+            <button class="surface" id="compare" type="button" aria-pressed="false" aria-label="Compare" title="Compare two starting numbers"><i data-icon="Columns2"></i><span>Compare</span></button>
+          </div>
           <div class="examples">
             Try
             <button type="button">27</button>
@@ -42,14 +48,15 @@
         <div id="options">
           <section class="stats">
             <div class="heading">
-              <h2>Sequence</h2>
+              <h2>Sequence<span class="pair-only">s</span></h2>
               <span id="state" role="status"></span>
               <button class="icon mobile" id="close-options" aria-label="Close controls"><i data-icon="X"></i></button>
             </div>
             <dl>
-              <div><dt>Steps</dt><dd id="steps"></dd></div>
-              <div><dt>Peak value</dt><dd><button id="peak" title="Inspect the peak row"></button></dd></div>
-              <div><dt>Max bit width</dt><dd id="bits"></dd></div>
+              <div class="pair-only"><dt>Path</dt><dd><span class="badge">A</span></dd><dd><span class="badge b">B</span></dd></div>
+              <div><dt>Steps</dt><dd id="steps"></dd><dd class="pair-only" id="steps-b"></dd></div>
+              <div><dt>Peak value</dt><dd><button id="peak" title="Inspect the peak row"></button></dd><dd class="pair-only"><button id="peak-b" title="Inspect the peak of B"></button></dd></div>
+              <div><dt>Max bit width</dt><dd id="bits"></dd><dd class="pair-only" id="bits-b"></dd></div>
             </dl>
             <button id="more" class="surface" hidden>Continue sequence</button>
             <fieldset class="acceleration">
@@ -60,6 +67,28 @@
                 <label title="Divide 3n + 1 by 2 until the result is odd"><input type="radio" name="acceleration" value="odd">Until odd</label>
               </div>
             </fieldset>
+          </section>
+          <section class="shifts pair-only">
+            <div class="heading">
+              <h2>Move path B</h2>
+              <button id="reset-offset" class="accent">Reset offsets</button>
+            </div>
+            <div class="shift">
+              <label for="offset">Rows</label>
+              <div class="stepper">
+                <button id="offset-up" aria-label="Move B up"><i data-icon="ArrowUp"></i></button>
+                <input id="offset" type="number" value="0" title="Rows from A’s start. Positive moves down.">
+                <button id="offset-down" aria-label="Move B down"><i data-icon="ArrowDown"></i></button>
+              </div>
+            </div>
+            <div class="shift">
+              <label for="offset-x">Columns</label>
+              <div class="stepper">
+                <button aria-label="Move B left"><i data-icon="ArrowLeft"></i></button>
+                <input id="offset-x" type="number" value="0" title="Columns from A’s starting ones place. Positive moves right.">
+                <button aria-label="Move B right"><i data-icon="ArrowRight"></i></button>
+              </div>
+            </div>
           </section>
           <section class="shifts">
             <div class="heading">
@@ -119,8 +148,14 @@
         </div>
       </aside>
       <div id="workspace">
+        <div class="pair-bar pair-only">
+          <div><span class="badge">A</span><strong id="name-a"></strong><span class="drag-hint"><i data-icon="Hand"></i>Drag to pan both</span></div>
+          <button class="surface" id="align-match" title="Line up the first shared value"><i data-icon="AlignHorizontalSpaceAround"></i><span id="match-label"></span></button>
+          <div><span class="badge b">B</span><strong id="name-b"></strong><span class="drag-hint"><i data-icon="Move"></i>Drag to move B</span></div>
+        </div>
         <div id="stage">
           <canvas id="plot" tabindex="0" aria-label="Binary Collatz path, starting at step zero. Use arrow keys to inspect rows or pan, plus and minus to zoom."></canvas>
+          <canvas class="pair-only" id="plot-b" tabindex="0" aria-label="Binary Collatz path B. Drag to move relative to A."></canvas>
           <button class="icon floating" id="expand" title="Expand view" aria-label="Expand view"><i data-icon="Maximize"></i></button>
           <div class="floating" id="quick-zoom">
             <button class="icon" id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="Plus"></i></button>
@@ -133,13 +168,13 @@
             <button class="icon" id="previous" aria-label="Previous row"><i data-icon="ChevronUp"></i></button>
             <button class="icon" id="next" aria-label="Next row"><i data-icon="ChevronDown"></i></button>
             <div class="inspect-info">
-              <strong id="inspect-step"></strong><span id="operation"></span>
+              <strong id="inspect-step"></strong><strong class="pair-only" id="inspect-step-b"></strong><span id="operation"></span>
             </div>
             <button class="icon" id="close-inspector" aria-label="Close row inspector"><i data-icon="X"></i></button>
           </div>
           <dl aria-live="polite">
-            <div><dt>Decimal</dt><dd id="decimal"></dd></div>
-            <div><dt>Binary</dt><dd id="binary"></dd></div>
+            <div><dt>Decimal</dt><dd id="decimal"></dd><dd class="pair-only" id="decimal-b"></dd></div>
+            <div><dt>Binary</dt><dd id="binary"></dd><dd class="pair-only" id="binary-b"></dd></div>
           </dl>
         </div>
         <footer>
@@ -166,6 +201,9 @@
       </div>
       <p>If the last square is black, the number is even. Divide by 2 to get the next row. If it’s white, the number is odd. Multiply by 3 and add 1. The path stops at 1.</p>
       <p>For example, 6 traces <strong>6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1</strong>. Long paths pause in batches. Choose <strong>Continue sequence</strong> to compute more rows.</p>
+      <h3>Compare two paths</h3>
+      <p>Choose <strong>Compare</strong>, enter any two positive whole numbers and press <strong>Run</strong>. Both paths start at step 0. Drag A to pan both paths or drag B to move it by whole rows and columns. Use <strong>Move path B</strong> for precise adjustments.</p>
+      <p>Choose <strong>Align match</strong> to line up the first shared value. For 27 and 31, step 5 of A matches step 0 of B. Select either plot to inspect the two rows together. <strong>Reset offsets</strong> lines up the starts again. Choose <strong>Compare</strong> again to return to A alone.</p>
       <h3>Accelerate odd steps</h3>
       <p>After 3n + 1, choose <strong>Halve once</strong> to divide by 2 once, or <strong>Until odd</strong> to keep halving until the result is odd. From 5, the next row is 16 with acceleration off, 8 with one halving, or 1 with all halvings. The stats count only the rows shown.</p>
       <h3>Row shifts</h3>

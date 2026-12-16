@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextValue, parseStart, Sequence } from '../src/sequence.ts'
+import { firstCommonRow, nextValue, parseStart, Sequence } from '../src/sequence.ts'
 
 test('accepts a positive decimal integer without rounding', () => {
   assert.equal(parseStart('  0009007199254740993\n'), 9007199254740993n)
@@ -82,6 +82,39 @@ test('the path from 27 has 111 steps and reaches 9232', () => {
   assert.equal(path.done, true)
   assert.equal(path.peak, 9232n)
   assert.equal(path.maxBits, 14)
+})
+
+test('27 and 31 meet at the first displayed 31 in each acceleration mode', () => {
+  for (const [mode, step] of [['off', 5], ['once', 3], ['odd', 2]] as const) {
+    const a = new Sequence(27n, mode)
+    const b = new Sequence(31n, mode)
+    a.append(200)
+    b.append(200)
+    assert.deepEqual(firstCommonRow(a.rows, b.rows), { a: step, b: 0 })
+    assert.deepEqual(firstCommonRow(b.rows, a.rows), { a: 0, b: step })
+    assert.deepEqual(firstCommonRow(a.rows, a.rows), { a: 0, b: 0 })
+  }
+})
+
+test('partial sequences only match after both have computed the shared row', () => {
+  const a = new Sequence(6n)
+  const b = new Sequence(20n)
+  b.append(3)
+  assert.equal(firstCommonRow(a.rows, b.rows), null)
+  a.append(2)
+  assert.equal(firstCommonRow(a.rows, b.rows), null)
+  a.append(1)
+  assert.deepEqual(firstCommonRow(a.rows, b.rows), { a: 2, b: 1 })
+  a.append(20)
+  b.append(20)
+  assert.deepEqual(firstCommonRow(a.rows, b.rows), { a: 2, b: 1 })
+})
+
+test('matching distinguishes adjacent wide values and includes the final 1', () => {
+  const wide = 1n << 4096n
+  assert.equal(firstCommonRow([wide], [wide + 1n]), null)
+  assert.deepEqual(firstCommonRow([2n * wide, wide], [wide]), { a: 1, b: 0 })
+  assert.deepEqual(firstCommonRow([1n], [2n, 1n]), { a: 0, b: 1 })
 })
 
 test('very wide values preserve parity and all bits', () => {

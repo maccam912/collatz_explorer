@@ -24,6 +24,19 @@ export function nextValue(value: bigint, acceleration: Acceleration = 'off'): bi
   return nextStep(value, acceleration).value
 }
 
+/** Earliest row of a also displayed in b, even if either path is paused. */
+export function firstCommonRow(a: readonly bigint[], b: readonly bigint[]) {
+  // Wide powers of two collide as BigInt map keys in V8. Hex keeps every bit
+  // and lets us index a long run of halvings without quadratic lookups.
+  const positions = new Map<string, number>()
+  for (let j = b.length - 1; j >= 0; j--) positions.set(b[j].toString(16), j)
+  for (let i = 0; i < a.length; i++) {
+    const j = positions.get(a[i].toString(16))
+    if (j !== undefined) return { a: i, b: j }
+  }
+  return null
+}
+
 export class Sequence {
   readonly rows: bigint[] = []
   /** Divisions by two taken to reach each row, including those folded into an odd step. */

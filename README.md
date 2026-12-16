@@ -13,7 +13,16 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Enter a positive decimal integer and press Enter or choose **Run sequence**.
+Open the URL printed by Vite. Enter a positive decimal integer and press Enter or choose **Run**.
+
+## Compare two paths
+
+Choose **Compare**. The current start becomes A and the second field starts at 31. Enter any two positive whole numbers and choose **Run**. Both fields accept integers beyond JavaScript’s safe integer range.
+
+- Drag the left plot to pan both paths. Drag the right plot to move B by whole rows and columns. **Move path B** has arrows and number fields for precise offsets. On phones, open **Controls** to find them.
+- Choose **Align match** to line up and inspect the first value shown in both paths. With acceleration off, 27 reaches 31 at step 5, so B moves down five rows when comparing 27 with 31. Alignment accounts for cumulative row shifts as well. If there is no match in the computed rows yet, choose **Continue sequence** to extend the unfinished paths.
+- Select either plot to inspect both values at that position. A dash means the path has no row there. Zoom and rotation apply to both paths. **Fit both** shows the entire comparison and **Export PNG** saves it side by side.
+- **Reset offsets** lines up the starting rows and their ones places. Choose **Compare** again to return to A alone.
 
 ## Reading the grid
 

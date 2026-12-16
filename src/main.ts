@@ -1,18 +1,19 @@
 import {
-  ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Binary, ChevronDown, ChevronUp, CircleQuestionMark,
-  createElement, Dices, Download, Grid2x2, Hand, Link2, Link2Off, Maximize, Minimize,
-  Minus, Mouse, MousePointer2, MoveHorizontal, MoveVertical, Play, Plus,
-  SlidersHorizontal, X,
+  AlignHorizontalSpaceAround, ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, ArrowUpToLine,
+  Binary, ChevronDown, ChevronUp, CircleQuestionMark, Columns2, createElement, Dices, Download, Grid2x2,
+  Hand, Link2, Link2Off, Maximize, Minimize, Minus, Mouse, MousePointer2, Move, MoveHorizontal, MoveVertical,
+  Play, Plus, SlidersHorizontal, X,
 } from 'lucide'
-import { parseStart, Sequence, type Acceleration } from './sequence.ts'
-import { View, clamp, layoutRows } from './view.ts'
+import { firstCommonRow, parseStart, Sequence, type Acceleration } from './sequence.ts'
+import { View, clamp, layoutRows, matchOffset, placeTracks, type Track } from './view.ts'
 import { exportPath, paint } from './plot.ts'
 import { enableGestures } from './pointer.ts'
 
 const icons = {
-  ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Binary, ChevronDown, ChevronUp, CircleQuestionMark,
-  Dices, Download, Grid2x2, Hand, Link2, Maximize, Minus, Mouse, MousePointer2,
-  MoveHorizontal, MoveVertical, Play, Plus, SlidersHorizontal, X,
+  AlignHorizontalSpaceAround, ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, ArrowUpToLine,
+  Binary, ChevronDown, ChevronUp, CircleQuestionMark, Columns2, Dices, Download, Grid2x2,
+  Hand, Link2, Maximize, Minus, Mouse, MousePointer2, Move, MoveHorizontal, MoveVertical,
+  Play, Plus, SlidersHorizontal, X,
 }
 for (const slot of document.querySelectorAll<HTMLElement>('[data-icon]')) {
   slot.replaceWith(createElement(icons[slot.dataset.icon as keyof typeof icons], { 'aria-hidden': 'true' }))
@@ -20,7 +21,11 @@ for (const slot of document.querySelectorAll<HTMLElement>('[data-icon]')) {
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const input = byId<HTMLInputElement>('start')
+const inputB = byId<HTMLInputElement>('start-b')
+const compare = byId('compare')
+const alignMatch = byId<HTMLButtonElement>('align-match')
 const plot = byId<HTMLCanvasElement>('plot')
+const plotB = byId<HTMLCanvasElement>('plot-b')
 const grid = byId<HTMLInputElement>('grid')
 const values = byId<HTMLInputElement>('values')
 const error = byId('error')
@@ -30,26 +35,33 @@ const rotation = byId<HTMLInputElement>('rotation')
 const angle = byId<HTMLInputElement>('angle')
 const includeSkipped = byId<HTMLInputElement>('include-skipped')
 const sliders = [byId<HTMLInputElement>('zoom-x'), byId<HTMLInputElement>('zoom-y')]
-const shifts = ['shift-odd', 'shift-even'].map(id => {
-  const field = byId<HTMLInputElement>(id)
-  const left = field.previousElementSibling as HTMLButtonElement
-  const right = field.nextElementSibling as HTMLButtonElement
-  return { field, left, right }
-})
 const clearShifts = byId<HTMLButtonElement>('clear-shifts')
+const resetOffset = byId<HTMLButtonElement>('reset-offset')
 const oddRule = { off: '3n + 1', once: '(3n + 1) / 2', odd: '3n + 1, then halve until odd' }
 const view = new View()
-let path: Sequence
+let a: Track
+let b: Track | undefined
+let match: ReturnType<typeof firstCommonRow> = null
+let followMatch = false
 let selected: number | null = null
+let preferB = false
 let frame = 0
+
+function range(track: Track, first: number, last: number) {
+  const low = Math.max(0, first - track.row)
+  const high = Math.min(track.layout.rows - 1, last - track.row)
+  return low > high ? '—' : low === high ? String(low) : low + '–' + high
+}
 
 function draw() {
   if (frame) return
   frame = requestAnimationFrame(() => {
     frame = 0
-    paint(plot, path, view, grid.checked, selected)
+    paint(plot, a, view, grid.checked, selected)
+    if (b) paint(plotB, b, view, grid.checked, selected, '#7cdbff')
     const { first, last } = view.visibleRows
-    byId('position').textContent = first > last ? 'Path out of view'
+    byId('position').textContent = b ? 'A ' + range(a, first, last) + ' · B ' + range(b, first, last)
+      : first > last ? 'Path out of view'
       : first === last ? 'Step ' + first : 'Steps ' + first + '–' + last + ' of ' + (view.rows - 1)
     byId<HTMLButtonElement>('first').disabled = view.onesVisible(0)
     byId<HTMLButtonElement>('last').disabled = view.onesVisible(view.rows - 1)
@@ -65,25 +77,41 @@ function resize() {
   // Keep a visible selection in view on rotation, but respect a deliberate pan away.
   const anchor = visibleSelection()
   view.resize(plot.clientWidth, plot.clientHeight)
-  if (anchor !== null) view.reveal(anchor)
+  if (anchor !== null) view.reveal(anchor, false, preferB ? b : a)
   if (!byId('shade').hidden && !byId('controls').offsetWidth) showControls(false)
   draw()
 }
 
-function inspect(index: number | null) {
-  selected = index !== null && index >= 0 && index < view.rows ? index : null
+function showRow(track: Track, row: number, suffix: string, prefix: string) {
+  const step = row - track.row
+  const n = track.path.rows[step]
+  byId('inspect-step' + suffix).textContent = prefix + (n === undefined ? '—' : 'Step ' + step)
+  byId('decimal' + suffix).textContent = n?.toString() ?? '—'
+  byId('binary' + suffix).textContent = n?.toString(2) ?? '—'
+  return n
+}
+
+function updateInspector() {
   byId('inspector').hidden = selected === null
+  if (selected === null) return
+  const n = showRow(a, selected, '', b ? 'A · ' : '')
+  if (b) {
+    const other = showRow(b, selected, '-b', 'B · ')
+    byId('operation').textContent = other === n ? 'Same value' : ''
+  } else {
+    byId('operation').textContent = n === 1n ? 'End of path' : n % 2n ? 'Odd · ' + oddRule[a.path.acceleration] : 'Even · n / 2'
+  }
+  byId<HTMLButtonElement>('previous').disabled = selected === 0
+  byId<HTMLButtonElement>('next').disabled = selected === view.rows - 1
+}
+
+function inspect(index: number | null, onB = preferB, jump = false) {
+  selected = index !== null && index >= 0 && index < view.rows ? index : null
+  preferB = selected !== null && onB
+  updateInspector()
   if (selected !== null) {
-    const n = path.rows[selected]
-    byId('inspect-step').textContent = 'Step ' + selected
-    byId('operation').textContent = n === 1n ? 'End of path' : n % 2n ? 'Odd · ' + oddRule[path.acceleration] : 'Even · n / 2'
-    byId('decimal').textContent = n.toString()
-    const bits = n.toString(2)
-    byId('binary').textContent = bits
-    byId<HTMLButtonElement>('previous').disabled = selected === 0
-    byId<HTMLButtonElement>('next').disabled = selected === view.rows - 1
     resize()
-    view.reveal(selected)
+    view.reveal(selected, jump, preferB ? b : a)
   }
   draw()
 }
@@ -92,24 +120,103 @@ function moveSelection(by: number) {
   inspect(selected === null ? Math.min(view.visibleRows.first, view.rows - 1) : clamp(selected + by, 0, view.rows - 1))
 }
 
-function shiftValue(field: HTMLInputElement) {
-  return clamp(Math.trunc(field.valueAsNumber || 0), Number(field.min), Number(field.max))
+function stepper(id: string, change: () => void) {
+  const field = byId<HTMLInputElement>(id)
+  const less = field.previousElementSibling as HTMLButtonElement
+  const more = field.nextElementSibling as HTMLButtonElement
+  function set(value: number) {
+    field.value = String(clamp(value, Number(field.min), Number(field.max)))
+  }
+  function read() {
+    const n = clamp(Math.trunc(field.valueAsNumber || 0), Number(field.min), Number(field.max))
+    less.classList.toggle('active', n < 0)
+    more.classList.toggle('active', n > 0)
+    less.disabled = n === Number(field.min)
+    more.disabled = n === Number(field.max)
+    return n
+  }
+  less.onclick = () => { field.stepDown(); change() }
+  more.onclick = () => { field.stepUp(); change() }
+  field.oninput = () => { if (field.validity.valid) change() }
+  field.onblur = () => {
+    if (!field.value || !field.validity.valid) {
+      field.value = String(read())
+      change()
+    }
+  }
+  field.onkeydown = event => { if (event.key === 'Enter') field.blur() }
+  return { field, read, set }
 }
 
-function updateLayout() {
-  const [odd, even] = shifts.map(({ field, left, right }) => {
-    const n = shiftValue(field)
-    left.classList.toggle('active', n < 0)
-    right.classList.toggle('active', n > 0)
-    left.disabled = n === Number(field.min)
-    right.disabled = n === Number(field.max)
-    return n
-  })
-  clearShifts.disabled = !odd && !even
-  // Keep the row being viewed in place when the path changes width.
+const odd = stepper('shift-odd', applyShifts)
+const even = stepper('shift-even', applyShifts)
+const vertical = stepper('offset', moveB)
+const horizontal = stepper('offset-x', moveB)
+
+function setOffsets(rows: number, columns: number) {
+  vertical.set(rows)
+  horizontal.set(columns)
+}
+
+function place() {
+  if (!b) {
+    view.layout = a.layout
+    return
+  }
+  const rows = vertical.read(), columns = horizontal.read()
+  view.layout = placeTracks(a, b, rows, columns)
+  resetOffset.disabled = !rows && !columns
+  const target = match && matchOffset(a.layout, b.layout, match)
+  const aligned = target?.rows === rows && target.columns === columns
+  alignMatch.classList.toggle('aligned', aligned)
+  byId('match-label').textContent = match
+    ? (aligned ? 'Aligned at ' : 'Align match · ') + shortNumber(a.path.rows[match.a])
+    : 'No match yet'
+}
+
+function moveB() {
+  if (!b) return
+  followMatch = false
+  const { row, col } = a
+  const bRow = b.row
+  place()
+  // Keep the same step of A selected, or B when the selection was outside A.
+  if (selected !== null) {
+    selected += selected >= row && selected < row + a.layout.rows ? a.row - row : b.row - bRow
+    updateInspector()
+  }
+  if (view.mode === 'fit') view.fit()
+  else {
+    const origin = view.screen((col - a.col) * view.dx, (row - a.row) * view.dy)
+    view.pan(origin.x - view.x, origin.y - view.y)
+  }
+  draw()
+}
+
+function updateLayout(first: Sequence, second?: Sequence) {
   const anchor = visibleSelection() ?? Math.floor((view.first + view.last) / 2)
   const end = view.rowEnd(anchor)
-  view.layout = layoutRows(path, odd, even, includeSkipped.checked)
+  const x = odd.read(), y = even.read()
+  clearShifts.disabled = !x && !y
+  function track(path: Sequence): Track {
+    return { path, layout: layoutRows(path, x, y, includeSkipped.checked), row: 0, col: 0 }
+  }
+  a = track(first)
+  b = second && track(second)
+  if (b) {
+    // Keep at least one pair of rows and one pair of columns comparable.
+    const zero = a.layout.ends[0] - b.layout.ends[0]
+    vertical.field.min = String(1 - b.layout.rows)
+    vertical.field.max = String(a.layout.rows - 1)
+    horizontal.field.min = String(1 - b.layout.columns - zero)
+    horizontal.field.max = String(a.layout.columns - 1 - zero)
+    if (followMatch && match) {
+      const target = matchOffset(a.layout, b.layout, match)
+      setOffsets(target.rows, target.columns)
+    } else setOffsets(vertical.read(), horizontal.read())
+  }
+  place()
+  // Keep the row being viewed in place across layout changes and batch boundaries.
   if (view.mode === 'custom') {
     const origin = view.screen((end - view.rowEnd(anchor)) * view.dx, 0)
     view.x = origin.x
@@ -117,19 +224,41 @@ function updateLayout() {
   }
 }
 
-function compute(reset: boolean) {
-  // Keep one request bounded even for an unusually wide or non-terminating path.
-  const batch = clamp(Math.floor(64_000_000 / path.maxBits), 1, 10_000)
-  path.append(batch)
-  updateLayout()
-  byId('steps').textContent = (view.rows - 1).toLocaleString('en-US')
-  byId('bits').textContent = String(path.maxBits)
-  const peak = path.peak.toString()
-  byId('peak').textContent = peak.length > 12 ? peak.slice(0, 6) + '…' + peak.slice(-6) : path.peak.toLocaleString('en-US')
-  byId('state').textContent = path.done ? 'Reached 1' : 'Paused'
-  byId('state').classList.toggle('paused', !path.done)
-  byId('controls').classList.toggle('paused', !path.done)
-  byId('more').hidden = path.done
+function shortNumber(n: bigint, digits = 6) {
+  const text = n.toString()
+  return text.length > 2 * digits ? text.slice(0, digits) + '…' + text.slice(-digits) : n.toLocaleString('en-US')
+}
+
+function statistics(track: Track, suffix: string) {
+  const { path } = track
+  byId('steps' + suffix).textContent = (path.rows.length - 1).toLocaleString('en-US')
+  byId('bits' + suffix).textContent = String(path.maxBits)
+  const peak = byId('peak' + suffix)
+  peak.textContent = shortNumber(path.peak, b ? 3 : 6)
+  peak.title = 'Inspect peak · ' + path.peak
+}
+
+function refresh(first: Sequence, second?: Sequence, reset = true) {
+  match = second ? firstCommonRow(first.rows, second.rows) : null
+  updateLayout(first, second)
+  document.body.classList.toggle('comparing', !!b)
+  compare.setAttribute('aria-pressed', String(!!b))
+  compare.title = b ? 'Exit comparison' : 'Compare two starting numbers'
+  byId('fit').textContent = b ? 'Fit both' : 'Fit path'
+  statistics(a, '')
+  if (b) {
+    statistics(b, '-b')
+    byId('name-a').textContent = a.path.rows[0].toString()
+    byId('name-b').textContent = b.path.rows[0].toString()
+    alignMatch.disabled = !match
+    alignMatch.title = match ? 'First shared value at A step ' + match.a + ' and B step ' + match.b
+      : 'Continue the sequences to look for a shared value'
+  }
+  const done = a.path.done && (!b || b.path.done)
+  byId('state').textContent = done ? (b ? 'Both reached 1' : 'Reached 1') : 'Paused'
+  byId('state').classList.toggle('paused', !done)
+  byId('controls').classList.toggle('paused', !done)
+  byId('more').hidden = done
   if (reset) {
     inspect(null)
     const degrees = view.angle
@@ -138,12 +267,24 @@ function compute(reset: boolean) {
       view.angle = degrees
       view.fit()
     }
-  } else if (selected !== null) inspect(selected)
+  } else updateInspector()
   resize()
+}
+
+function appendBatch(path: Sequence) {
+  // Keep one request bounded even for an unusually wide or non-terminating path.
+  path.append(clamp(Math.floor(64_000_000 / path.maxBits), 1, 10_000))
+}
+
+function newPath(start: bigint) {
+  const path = new Sequence(start, acceleration())
+  appendBatch(path)
+  return path
 }
 
 function clearError() {
   input.removeAttribute('aria-invalid')
+  inputB.removeAttribute('aria-invalid')
   error.hidden = true
 }
 
@@ -151,34 +292,64 @@ function acceleration() {
   return document.querySelector<HTMLInputElement>('input[name=acceleration]:checked')!.value as Acceleration
 }
 
-function run(text: string) {
+function readStart(field: HTMLInputElement, text: string) {
   try {
-    path = new Sequence(parseStart(text), acceleration())
+    return parseStart(text)
   } catch (e) {
-    input.setAttribute('aria-invalid', 'true')
-    error.textContent = (e as Error).message
+    field.setAttribute('aria-invalid', 'true')
+    error.textContent = (field === inputB ? 'B · ' : '') + (e as Error).message
     error.hidden = false
-    input.focus()
-    return
+    field.focus()
   }
+}
+
+function run(text: string, paired = !!b) {
   clearError()
-  input.value = path.peak.toString()
-  input.blur()
-  input.scrollLeft = 0
-  compute(true)
+  const first = readStart(input, text)
+  if (!first) return
+  const second = paired ? readStart(inputB, inputB.value) : undefined
+  if (paired && !second) return
+  input.value = first.toString()
+  if (second) inputB.value = second.toString()
+  for (const field of [input, inputB]) {
+    field.blur()
+    field.scrollLeft = 0
+  }
+  followMatch = false
+  setOffsets(0, 0)
+  // Preserve already computed batches when adding a second path.
+  const keep = paired && !b && a.path.rows[0] === first
+  refresh(keep ? a.path : newPath(first), second ? newPath(second) : undefined)
 }
 
 byId('start-form').onsubmit = event => {
   event.preventDefault()
   run(input.value)
 }
-input.oninput = clearError
-byId('more').onclick = () => compute(false)
-byId('peak').onclick = () => {
-  showControls(false)
-  inspect(path.rows.indexOf(path.peak))
-  plot.focus()
+input.oninput = inputB.oninput = clearError
+compare.onclick = () => {
+  if (b) {
+    clearError()
+    inputB.value = b.path.rows[0].toString()
+    refresh(a.path)
+  } else {
+    run(input.value, true)
+    if (b) inputB.select()
+  }
 }
+
+byId('more').onclick = () => {
+  appendBatch(a.path)
+  if (b) appendBatch(b.path)
+  refresh(a.path, b?.path, false)
+}
+function inspectPeak(track: Track, canvas: HTMLCanvasElement) {
+  showControls(false)
+  inspect(track.row + track.path.rows.indexOf(track.path.peak), track === b, true)
+  canvas.focus()
+}
+byId('peak').onclick = () => inspectPeak(a, plot)
+byId('peak-b').onclick = () => { if (b) inspectPeak(b, plotB) }
 byId('random').onclick = () => run(String(1 + Math.floor(Math.random() * 999_999_999)))
 for (const example of document.querySelectorAll<HTMLButtonElement>('.examples button')) {
   example.onclick = () => run(example.textContent!)
@@ -186,35 +357,37 @@ for (const example of document.querySelectorAll<HTMLButtonElement>('.examples bu
 
 for (const option of document.querySelectorAll<HTMLInputElement>('input[name=acceleration]')) {
   option.onchange = () => {
-    // Recompute the displayed sequence without submitting an unfinished edit to the start field.
+    // Recompute the displayed paths without submitting unfinished edits.
     const fit = view.mode === 'fit'
-    path = new Sequence(path.rows[0], acceleration())
-    compute(true)
+    if (!followMatch) setOffsets(0, 0)
+    refresh(newPath(a.path.rows[0]), b && newPath(b.path.rows[0]))
     if (fit) view.fit()
   }
 }
 
 function applyShifts() {
-  updateLayout()
+  updateLayout(a.path, b?.path)
   resize()
 }
 
 includeSkipped.onchange = applyShifts
-for (const { field, left, right } of shifts) {
-  left.onclick = () => { field.stepDown(); applyShifts() }
-  right.onclick = () => { field.stepUp(); applyShifts() }
-  field.oninput = () => { if (field.validity.valid) applyShifts() }
-  field.onblur = () => {
-    if (!field.value || !field.validity.valid) {
-      field.value = String(shiftValue(field))
-      applyShifts()
-    }
-  }
-  field.onkeydown = event => { if (event.key === 'Enter') field.blur() }
-}
 clearShifts.onclick = () => {
-  for (const { field } of shifts) field.value = '0'
+  odd.field.value = even.field.value = '0'
   applyShifts()
+}
+resetOffset.onclick = () => {
+  setOffsets(0, 0)
+  moveB()
+  inspect(null)
+  view.reveal(0, true)
+}
+alignMatch.onclick = () => {
+  if (!b || !match) return
+  const target = matchOffset(a.layout, b.layout, match)
+  setOffsets(target.rows, target.columns)
+  moveB()
+  followMatch = true
+  inspect(a.row + match.a, false, true)
 }
 
 // Use octaves for the sliders so each equal distance doubles the magnification.
@@ -266,7 +439,7 @@ byId('minus').onclick = () => zoom(.8)
 function rotate(degrees: number) {
   const anchor = visibleSelection()
   view.rotate(degrees)
-  if (anchor !== null) view.reveal(anchor)
+  if (anchor !== null) view.reveal(anchor, false, preferB ? b : a)
   draw()
 }
 rotation.oninput = () => rotate(rotation.valueAsNumber)
@@ -295,7 +468,10 @@ byId('last').onclick = () => jump(true)
 byId('previous').onclick = () => moveSelection(-1)
 byId('next').onclick = () => moveSelection(1)
 byId('close-inspector').onclick = () => inspect(null)
-enableGestures(plot, view, draw, inspect)
+enableGestures(byId('stage'), plotB, view, draw, inspect, (rows, columns) => {
+  setOffsets(vertical.read() + rows, horizontal.read() + columns)
+  moveB()
+})
 
 function expand() {
   const active = document.body.classList.toggle('expanded')
@@ -321,7 +497,7 @@ byId('close-guide').onclick = () => guide.close()
 let noticeTimer = 0
 byId('export').onclick = () => {
   try {
-    exportPath(path, view, grid.checked)
+    exportPath(a, view, grid.checked, b)
   } catch (e) {
     byId('notice').textContent = (e as Error).message
     byId('notice').hidden = false

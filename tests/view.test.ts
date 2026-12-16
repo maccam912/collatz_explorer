@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { View, layoutRows } from '../src/view.ts'
+import { View, layoutRows, matchOffset, placeTracks } from '../src/view.ts'
 import { Sequence } from '../src/sequence.ts'
 
 function example(columns = 29, rows = 178) {
@@ -9,6 +9,47 @@ function example(columns = 29, rows = 178) {
   view.resize(1000, 720)
   return view
 }
+
+test('moving either shifted path to an interior match aligns every subsequent ones place', () => {
+  function track(start: bigint) {
+    const path = new Sequence(start)
+    path.append(50)
+    return { path, layout: layoutRows(path, -2, 1), row: 0, col: 0 }
+  }
+  const a = track(6n), b = track(20n)
+  // 6 → 3 → 10 and 20 → 10
+  const offset = matchOffset(a.layout, b.layout, { a: 2, b: 1 })
+  assert.deepEqual(offset, { rows: 1, columns: -2 })
+  const layout = placeTracks(a, b, offset.rows, offset.columns)
+  assert.equal(a.row + 2, b.row + 1)
+  for (let i = 2; i < a.layout.rows; i++) {
+    assert.equal(a.col + a.layout.ends[i], b.col + b.layout.ends[i - 1])
+    assert.equal(layout.widths[i], a.layout.widths[i])
+  }
+  assert.deepEqual(placeTracks(b, a, -offset.rows, -offset.columns), layout)
+})
+
+test('fitting rotated paths contains the cells of both tracks after a manual move', () => {
+  const path = new Sequence(27n)
+  path.append(200)
+  const a = { path, layout: layoutRows(path, -1, 1), row: 0, col: 0 }
+  const b = { ...a }
+  const view = example()
+  view.layout = placeTracks(a, b, -17, 6)
+  view.angle = 32
+  view.fit()
+  for (const track of [a, b]) {
+    track.layout.ends.forEach((end, i) => {
+      for (const col of [end - track.layout.widths[i], end]) {
+        for (const row of [i, i + 1]) {
+          const { x, y } = view.screen((col + track.col) * view.dx, (row + track.row) * view.dy)
+          assert.ok(x >= view.left - 1e-6 && x <= view.width - view.right + 1e-6)
+          assert.ok(y >= view.top - 1e-6 && y <= view.height - 26 + 1e-6)
+        }
+      }
+    })
+  }
+})
 
 test('skipped halvings affect shifts only when enabled, including across a batch boundary', () => {
   const path = new Sequence(6n, 'odd')

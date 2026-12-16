@@ -24,6 +24,44 @@ export function layoutRows({ rows, halvings }: Sequence, odd = 0, even = 0, incl
   return { rows: rows.length, columns: right - left, ends, widths }
 }
 
+type Layout = ReturnType<typeof layoutRows>
+export type Track = { path: Sequence, layout: Layout, row: number, col: number }
+
+/** Offset B's step zero and ones place relative to A, keeping both in one coordinate system. */
+export function placeTracks(a: Track, b: Track, rows: number, columns: number): Layout {
+  const left = a.layout.ends[0] - b.layout.ends[0] + columns
+  a.col = Math.max(0, -left)
+  b.col = Math.max(0, left)
+  a.row = Math.max(0, -rows)
+  b.row = Math.max(0, rows)
+
+  // The union of each pair of rows lets fit, rotation and navigation use the existing View.
+  const height = Math.max(a.row + a.layout.rows, b.row + b.layout.rows)
+  const width = Math.max(a.col + a.layout.columns, b.col + b.layout.columns)
+  const ends = Array<number>(height).fill(0)
+  const widths = Array<number>(height).fill(0)
+  for (const track of [a, b]) {
+    const { layout, row, col } = track
+    for (let i = 0; i < layout.rows; i++) {
+      const j = i + row
+      const end = layout.ends[i] + col
+      const start = end - layout.widths[i]
+      const first = widths[j] ? Math.min(ends[j] - widths[j], start) : start
+      ends[j] = Math.max(ends[j], end)
+      widths[j] = ends[j] - first
+    }
+  }
+  return { columns: width, rows: height, ends, widths }
+}
+
+/** Account for any parity shifts leading up to the two rows as well as their step numbers. */
+export function matchOffset(a: Layout, b: Layout, match: { a: number, b: number }) {
+  return {
+    rows: match.a - match.b,
+    columns: (a.ends[match.a] - a.ends[0]) - (b.ends[match.b] - b.ends[0]),
+  }
+}
+
 // Project an axis-aligned rectangle onto the screen axes after rotation about (0, 0).
 function rotatedBox(x: number, y: number, width: number, height: number, cos: number, sin: number) {
   const cx = (x + width / 2) * cos - (y + height / 2) * sin
@@ -37,7 +75,7 @@ function rotatedBox(x: number, y: number, width: number, height: number, cos: nu
 export class View {
   width = 1
   height = 1
-  layout: ReturnType<typeof layoutRows> = { columns: 1, rows: 1, ends: [], widths: [] }
+  layout: Layout = { columns: 1, rows: 1, ends: [], widths: [] }
   base = 1
   x = 0
   y = 0
@@ -66,8 +104,15 @@ export class View {
 
   get top() { return this.width < 600 ? 42 : 53 }
   // Leave room for step numbers, ticks and the floating buttons on narrow screens.
-  get left() { return this.width < 600 ? 22 + 8 * String(this.rows - 1).length : 70 }
-  get right() { return this.values ? Math.min(175, Math.ceil(this.width * .4)) : this.width < 600 ? 60 : 70 }
+  get left() {
+    const digits = String(this.rows - 1).length
+    if (this.width < 300) return 13 + 7 * digits
+    return this.width < 600 ? 22 + 8 * digits : 70
+  }
+  get right() {
+    if (this.width < 300) return this.values ? Math.ceil(this.width * .28) : 16
+    return this.values ? Math.min(175, Math.ceil(this.width * .4)) : this.width < 600 ? 60 : 70
+  }
   get availableWidth() { return Math.max(10, this.width - this.left - this.right) }
   get availableHeight() { return Math.max(10, this.height - this.top - 26) }
   get minScale() { return Math.min(this.base / 16, this.availableWidth / this.columns, this.availableHeight / this.rows) }
@@ -90,8 +135,8 @@ export class View {
   get first() { return clamp(Math.floor(this.visible.top / this.dy), 0, this.rows - 1) }
   get last() { return clamp(Math.ceil(this.visible.bottom / this.dy) - 1, 0, this.rows - 1) }
 
-  private rowBox(row: number, bits: number, dx = this.dx, dy = this.dy) {
-    return rotatedBox((this.rowEnd(row) - bits) * dx, row * dy, bits * dx, dy, this.cos, this.sin)
+  private rowBox(row: number, bits: number, dx = this.dx, dy = this.dy, end = this.rowEnd(row)) {
+    return rotatedBox((end - bits) * dx, row * dy, bits * dx, dy, this.cos, this.sin)
   }
 
   // A rotated viewport's projected corners can span rows whose bits are entirely off screen.
@@ -231,9 +276,18 @@ export class View {
       && this.y + box.top >= -.5 && this.y + box.bottom <= this.height + .5
   }
 
-  reveal(row: number, jump = false) {
-    const box = this.rowBox(row, this.rowWidth(row))
-    const one = this.rowBox(row, 1)
+  reveal(row: number, jump = false, preferred?: Track) {
+    let box = this.rowBox(row, this.rowWidth(row))
+    let end = this.rowEnd(row)
+    // When the pair cannot fit together, prioritize the row the user chose.
+    if (preferred && (box.right - box.left > this.availableWidth || box.bottom - box.top > this.availableHeight)) {
+      const i = row - preferred.row
+      if (i >= 0 && i < preferred.layout.rows) {
+        end = preferred.col + preferred.layout.ends[i]
+        box = this.rowBox(row, preferred.layout.widths[i], this.dx, this.dy, end)
+      }
+    }
+    const one = this.rowBox(row, 1, this.dx, this.dy, end)
     // A long, tilted row can miss the viewport even when its bounding box overlaps it.
     const focusOne = jump || !this.rowVisible(row)
     function shift(start: number, end: number, target: number, low: number, high: number) {
