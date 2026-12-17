@@ -2,7 +2,7 @@
 
 [Open Collatz Explorer on GitHub Pages](https://maccam912.github.io/collatz_explorer/)
 
-A static Vite and TypeScript app for exploring Collatz paths in binary. All computation and rendering happen in the browser.
+A static Vite and TypeScript app for exploring Collatz paths in binary or ternary. All computation and rendering happen in the browser.
 
 ## Run locally
 
@@ -26,25 +26,31 @@ Choose **Compare**. The current start becomes A and the second field starts at 3
 
 ## Reading the grid
 
+Choose **Base 2** (default) or **Base 3** above the plot. The switch changes the digits, colors, width statistics, inspector and PNG for both paths. Starting numbers and row values stay in decimal.
+
 The first row holds your input at step 0. By default, each following row takes one ordinary Collatz step, dividing an even number by 2 or applying `3n + 1` to an odd number. The path stops at the first 1. For example, 6 gives 9 rows in 8 steps.
 
 ```text
- 6    110
- 3     11
-10   1010
- 5    101
-16  10000
- 8   1000
- 4    100
- 2     10
- 1      1
+Decimal  Base 2  Base 3
+      6     110      20
+      3      11      10
+     10    1010     101
+      5     101      12
+     16   10000     121
+      8    1000      22
+      4     100      11
+      2      10       2
+      1       1       1
 ```
 
-White squares are ones and black squares are zeros. Gray space is empty. The top ruler marks bit 0 at the first row’s ones place. The left ruler counts steps from the top.
+- **Base 2** uses black for 0 and white for 1. A final 1 means the number is odd.
+- **Base 3** uses red for 0, green for 1 and blue for 2. A number is odd if the row has an odd number of green squares.
+
+Gray space is empty. The top ruler marks position 0 at the first row’s ones place. The left ruler counts steps from the top.
 
 ### Accelerate odd steps
 
-Changing the mode recomputes the current path. An even input still halves once in every mode. Step count, peak value and maximum bit width reflect the displayed rows.
+Changing the mode recomputes the current path. An even input still halves once in every mode. Step count, peak value and maximum digit count reflect the displayed rows.
 
 | Mode | Rule for odd n | Path from 6 |
 | --- | --- | --- |
@@ -58,7 +64,7 @@ Use the arrows or enter a whole number of cells from −999 to 999 for odd and e
 
 Shifts accumulate across rows. By default, an accelerated odd step adds only the odd shift. Check **Include skipped halvings** to also add the even shift for each division by 2 within that step. For example, **Until odd** takes 13 to 5 via 40 → 20 → 10 → 5. With odd set to 0 and even set to +1, the row for 5 stays in place by default and moves three cells right with the box checked. **Halve once** folds just the first halving into the odd step.
 
-Set **Even steps** to −1 to keep the surviving bits in the same columns as each halving drops a trailing zero. Shifts leave the numbers unchanged and carry through to **Fit path** and **Export PNG**.
+In base 2, set **Even steps** to −1 to keep the surviving bits in the same columns as each halving drops a trailing zero. In base 3, try **Odd steps** at +1 with acceleration off. Each `3n + 1` appends a green 1, and the shift keeps all previous digits in their columns. Shifts leave the numbers unchanged and carry through to **Fit path** and **Export PNG**.
 
 ### Navigation and export
 
@@ -66,11 +72,11 @@ Set **Even steps** to −1 to keep the surviving bits in the same columns as eac
 - Choose **Align path** to rotate and fit a diagonal in one click. It lines up the first and last ones places horizontally on a wide plot or vertically on a tall one. Zoom in from there to follow a section.
 - Drag **Rotate** or enter an angle from −180° to 180°. Positive angles turn clockwise. **Fit path** keeps the angle and fits the occupied rows. **Reset** restores the original zoom, position and angle.
 - Click **Linked** to adjust X and Y separately. **Fit path** keeps square cells when linked. When unlinked it fills both dimensions at right angles and preserves the cell proportions at other angles.
-- Click a row or the peak value to inspect the exact decimal and binary digits. Use ↑ and ↓ to step through the sequence. Home and End jump to the first and last computed rows.
+- Click a row or the peak value to inspect the exact decimal value and its digits in the selected base. Use ↑ and ↓ to step through the sequence. Home and End jump to the first and last computed rows.
 - On a phone, tap a row to inspect it. Open **Controls** for stats, zoom sliders, and display options. In landscape, scroll the sidebar beside the plot to reach these settings.
-- **Export PNG** saves the entire computed grid at the current angle without rulers or selection. Export reduces cell sizes to fit 16,000 pixels per side and 16 megapixels total. Paths that exceed these limits at one pixel per bit cannot be exported as a single image.
+- **Export PNG** saves the entire computed grid at the current angle without rulers or selection. Export reduces cell sizes to fit 16,000 pixels per side and 16 megapixels total. Paths that exceed these limits at one pixel per digit cannot be exported as a single image.
 
-The starting number and every step use JavaScript `BigInt`. The app keeps the generated rows in memory and pauses after up to 10,000 rows per batch, with smaller batches for very wide inputs. Select **Continue sequence** to extend the path. At subpixel zoom, multiple cells can map to one screen pixel. Zoom in or use the inspector to resolve individual bits.
+The starting number and every step use JavaScript `BigInt`. The app keeps the generated rows in memory and pauses after up to 10,000 rows per batch, with smaller batches for very wide inputs. Select **Continue sequence** to extend the path. At subpixel zoom, multiple cells can map to one screen pixel. Zoom in or use the inspector to resolve individual digits.
 
 ## Checks and production build
 

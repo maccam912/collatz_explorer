@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { View, layoutRows, matchOffset, placeTracks } from '../src/view.ts'
+import { View, layoutRows, matchOffset, placeTracks, type Track } from '../src/view.ts'
 import { Sequence } from '../src/sequence.ts'
 
 function example(columns = 29, rows = 178) {
@@ -10,11 +10,46 @@ function example(columns = 29, rows = 178) {
   return view
 }
 
+test('ternary widths can stay the same across halvings and grow on odd steps', () => {
+  const path = new Sequence(6n)
+  path.append(9)
+  const layout = layoutRows(path, 1, 0, false, 3)
+  assert.deepEqual(layout.widths, [2, 2, 3, 2, 3, 2, 2, 1, 1])
+  // 3 → 10 and 5 → 16 append a 1 in base 3. Shifting right keeps the prefix in place.
+  assert.deepEqual(layout.ends, [2, 2, 3, 3, 4, 4, 4, 4, 4])
+  assert.equal(layout.columns, 4)
+  assert.equal(layoutRows(path).columns, 5)
+})
+
+test('ternary widths match BigInt at powers of three in every acceleration mode', () => {
+  for (const mode of ['off', 'once', 'odd'] as const) {
+    for (const exponent of [1n, 2n, 5n, 31n, 100n, 1000n]) {
+      for (const delta of [-1n, 0n, 1n]) {
+        const path = new Sequence(3n ** exponent + delta, mode)
+        path.append(100)
+        const expected = path.rows.map(n => n.toString(3).length)
+        assert.deepEqual(layoutRows(path, 0, 0, false, 3).widths, expected)
+      }
+    }
+  }
+})
+
+test('ternary layout stays exact across batches and accelerated shifts', () => {
+  const path = new Sequence(3n ** 100n, 'odd')
+  path.append(1)
+  assert.equal(layoutRows(path, 1, -1, true, 3).columns, 101)
+  path.append(1)
+  const layout = layoutRows(path, 1, -1, true, 3)
+  assert.deepEqual(layout.widths, [101, 100])
+  // Appending a 1 and halving twice moves the row one cell left.
+  assert.equal(layout.ends[1] - layout.ends[0], -1)
+})
+
 test('moving either shifted path to an interior match aligns every subsequent ones place', () => {
-  function track(start: bigint) {
+  function track(start: bigint): Track {
     const path = new Sequence(start)
     path.append(50)
-    return { path, layout: layoutRows(path, -2, 1), row: 0, col: 0 }
+    return { path, base: 2, layout: layoutRows(path, -2, 1), row: 0, col: 0 }
   }
   const a = track(6n), b = track(20n)
   // 6 → 3 → 10 and 20 → 10
@@ -32,7 +67,7 @@ test('moving either shifted path to an interior match aligns every subsequent on
 test('fitting rotated paths contains the cells of both tracks after a manual move', () => {
   const path = new Sequence(27n)
   path.append(200)
-  const a = { path, layout: layoutRows(path, -1, 1), row: 0, col: 0 }
+  const a: Track = { path, base: 2, layout: layoutRows(path, -1, 1), row: 0, col: 0 }
   const b = { ...a }
   const view = example()
   view.layout = placeTracks(a, b, -17, 6)

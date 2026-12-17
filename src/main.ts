@@ -5,8 +5,8 @@ import {
   Play, Plus, SlidersHorizontal, X,
 } from 'lucide'
 import { firstCommonRow, parseStart, Sequence, type Acceleration } from './sequence.ts'
-import { View, clamp, layoutRows, matchOffset, placeTracks, type Track } from './view.ts'
-import { exportPath, paint } from './plot.ts'
+import { View, clamp, layoutRows, matchOffset, placeTracks, type Base, type Track } from './view.ts'
+import { exportPath, paint, palettes } from './plot.ts'
 import { enableGestures } from './pointer.ts'
 
 const icons = {
@@ -39,6 +39,7 @@ const clearShifts = byId<HTMLButtonElement>('clear-shifts')
 const resetOffset = byId<HTMLButtonElement>('reset-offset')
 const oddRule = { off: '3n + 1', once: '(3n + 1) / 2', odd: '3n + 1, then halve until odd' }
 const view = new View()
+let base: Base = 2
 let a: Track
 let b: Track | undefined
 let match: ReturnType<typeof firstCommonRow> = null
@@ -87,7 +88,7 @@ function showRow(track: Track, row: number, suffix: string, prefix: string) {
   const n = track.path.rows[step]
   byId('inspect-step' + suffix).textContent = prefix + (n === undefined ? '—' : 'Step ' + step)
   byId('decimal' + suffix).textContent = n?.toString() ?? '—'
-  byId('binary' + suffix).textContent = n?.toString(2) ?? '—'
+  byId('binary' + suffix).textContent = n?.toString(track.base) ?? '—'
   return n
 }
 
@@ -199,7 +200,7 @@ function updateLayout(first: Sequence, second?: Sequence) {
   const x = odd.read(), y = even.read()
   clearShifts.disabled = !x && !y
   function track(path: Sequence): Track {
-    return { path, layout: layoutRows(path, x, y, includeSkipped.checked), row: 0, col: 0 }
+    return { path, base, layout: layoutRows(path, x, y, includeSkipped.checked, base), row: 0, col: 0 }
   }
   a = track(first)
   b = second && track(second)
@@ -232,7 +233,7 @@ function shortNumber(n: bigint, digits = 6) {
 function statistics(track: Track, suffix: string) {
   const { path } = track
   byId('steps' + suffix).textContent = (path.rows.length - 1).toLocaleString('en-US')
-  byId('bits' + suffix).textContent = String(path.maxBits)
+  byId('bits' + suffix).textContent = String(path.peak.toString(track.base).length)
   const peak = byId('peak' + suffix)
   peak.textContent = shortNumber(path.peak, b ? 3 : 6)
   peak.title = 'Inspect peak · ' + path.peak
@@ -353,6 +354,47 @@ byId('peak-b').onclick = () => { if (b) inspectPeak(b, plotB) }
 byId('random').onclick = () => run(String(1 + Math.floor(Math.random() * 999_999_999)))
 for (const example of document.querySelectorAll<HTMLButtonElement>('.examples button')) {
   example.onclick = () => run(example.textContent!)
+}
+
+function updateBaseLabels() {
+  const name = base === 2 ? 'Binary' : 'Ternary'
+  byId('digits-label').textContent = name
+  byId('width-label').textContent = base === 2 ? 'Max bit width' : 'Max digits'
+  plot.setAttribute('aria-label', name + ' Collatz path, starting at step zero.')
+  plotB.setAttribute('aria-label', name + ' Collatz path B.')
+  byId('parity-hint').textContent = base === 2
+    ? 'In binary, a black 0 at the end means even. A white 1 means odd.'
+    : 'In ternary, count the green 1s in a row. An odd count means the number is odd.'
+
+  const names = base === 2 ? ['Black', 'White'] : ['Red', 'Green', 'Blue']
+  for (const legend of document.querySelectorAll('.legend')) {
+    const items = [...palettes[base], 'var(--gray)'].map((color, i) => {
+      const swatch = document.createElement('i')
+      swatch.style.backgroundColor = color
+      if (base === 2 && i === 0) swatch.className = 'zero'
+      swatch.setAttribute('role', 'img')
+      swatch.setAttribute('aria-label', names[i] ?? 'Gray')
+      const item = document.createElement('span')
+      item.append(swatch, i === base ? 'Empty' : String(i))
+      return item
+    })
+    legend.replaceChildren(...items)
+  }
+}
+
+for (const option of document.querySelectorAll<HTMLInputElement>('input[name=base]')) {
+  const value = option.value === '3' ? 3 : 2
+  if (option.checked) base = value
+  option.onchange = () => {
+    base = value
+    updateBaseLabels()
+    // Change the representation of the loaded rows, including any continued batches.
+    updateLayout(a.path, b?.path)
+    statistics(a, '')
+    if (b) statistics(b, '-b')
+    updateInspector()
+    resize()
+  }
 }
 
 for (const option of document.querySelectorAll<HTMLInputElement>('input[name=acceleration]')) {
@@ -529,6 +571,7 @@ document.addEventListener('keydown', event => {
   event.preventDefault()
 })
 
+updateBaseLabels()
 run(input.value)
 new ResizeObserver(resize).observe(plot)
 window.addEventListener('resize', resize)

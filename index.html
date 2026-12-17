@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Collatz Explorer</title>
-    <meta name="description" content="Trace a Collatz sequence in binary, one row per step. Explore exact, arbitrary-precision integers with independent horizontal and vertical zoom." />
+    <meta name="description" content="Trace a Collatz sequence in binary or ternary, one row per step. Explore exact, arbitrary-precision integers with independent horizontal and vertical zoom." />
     <meta name="theme-color" content="#17181a" />
     <link rel="icon" type="image/svg+xml" href="./mark.svg" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -12,10 +12,12 @@
   <body>
     <header>
       <h1><img src="./mark.svg" width="30" height="30" alt="">Collatz Explorer</h1>
-      <div class="legend" aria-label="Cell colors">
-        <span><i class="one"></i>1</span>
-        <span><i class="zero"></i>0</span>
-        <span><i class="empty"></i>Empty</span>
+      <div class="display">
+        <div class="segmented" role="radiogroup" aria-label="Number base">
+          <label title="Binary"><input type="radio" name="base" value="2" checked>Base 2</label>
+          <label title="Ternary"><input type="radio" name="base" value="3">Base 3</label>
+        </div>
+        <div class="legend" role="group" aria-label="Cell colors"></div>
       </div>
       <button id="help" aria-label="How it works" title="How it works"><i data-icon="CircleQuestionMark"></i><span>How it works</span></button>
       <button id="export" class="surface" aria-label="Export PNG" title="Export sequence as PNG"><i data-icon="Download"></i><span>Export PNG</span></button>
@@ -56,12 +58,12 @@
               <div class="pair-only"><dt>Path</dt><dd><span class="badge">A</span></dd><dd><span class="badge b">B</span></dd></div>
               <div><dt>Steps</dt><dd id="steps"></dd><dd class="pair-only" id="steps-b"></dd></div>
               <div><dt>Peak value</dt><dd><button id="peak" title="Inspect the peak row"></button></dd><dd class="pair-only"><button id="peak-b" title="Inspect the peak of B"></button></dd></div>
-              <div><dt>Max bit width</dt><dd id="bits"></dd><dd class="pair-only" id="bits-b"></dd></div>
+              <div><dt id="width-label">Max bit width</dt><dd id="bits"></dd><dd class="pair-only" id="bits-b"></dd></div>
             </dl>
             <button id="more" class="surface" hidden>Continue sequence</button>
             <fieldset class="acceleration">
               <legend>Accelerate odd steps</legend>
-              <div>
+              <div class="segmented">
                 <label title="Apply 3n + 1"><input type="radio" name="acceleration" value="off" checked>Off</label>
                 <label title="Divide 3n + 1 by 2 once"><input type="radio" name="acceleration" value="once">Halve once</label>
                 <label title="Divide 3n + 1 by 2 until the result is odd"><input type="radio" name="acceleration" value="odd">Until odd</label>
@@ -107,7 +109,7 @@
               <label for="shift-even">Even steps</label>
               <div class="stepper">
                 <button aria-label="Shift even steps left"><i data-icon="ArrowLeft"></i></button>
-                <input id="shift-even" type="number" min="-999" max="999" value="0" title="Cells per even step. Use −1 to keep surviving bits aligned.">
+                <input id="shift-even" type="number" min="-999" max="999" value="0" title="Cells per even step. In base 2, use −1 to keep surviving bits aligned.">
                 <button aria-label="Shift even steps right"><i data-icon="ArrowRight"></i></button>
               </div>
             </div>
@@ -154,8 +156,8 @@
           <div><span class="badge b">B</span><strong id="name-b"></strong><span class="drag-hint"><i data-icon="Move"></i>Drag to move B</span></div>
         </div>
         <div id="stage">
-          <canvas id="plot" tabindex="0" aria-label="Binary Collatz path, starting at step zero. Use arrow keys to inspect rows or pan, plus and minus to zoom."></canvas>
-          <canvas class="pair-only" id="plot-b" tabindex="0" aria-label="Binary Collatz path B. Drag to move relative to A."></canvas>
+          <canvas id="plot" tabindex="0" aria-description="Use arrow keys to inspect rows or pan, plus and minus to zoom."></canvas>
+          <canvas class="pair-only" id="plot-b" tabindex="0" aria-description="Drag to move relative to A."></canvas>
           <button class="icon floating" id="expand" title="Expand view" aria-label="Expand view"><i data-icon="Maximize"></i></button>
           <div class="floating" id="quick-zoom">
             <button class="icon" id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="Plus"></i></button>
@@ -174,7 +176,7 @@
           </div>
           <dl aria-live="polite">
             <div><dt>Decimal</dt><dd id="decimal"></dd><dd class="pair-only" id="decimal-b"></dd></div>
-            <div><dt>Binary</dt><dd id="binary"></dd><dd class="pair-only" id="binary-b"></dd></div>
+            <div><dt id="digits-label">Binary</dt><dd id="binary"></dd><dd class="pair-only" id="binary-b"></dd></div>
           </dl>
         </div>
         <footer>
@@ -195,11 +197,10 @@
         <h2 id="guide-heading">How it works</h2>
         <button class="icon" id="close-guide" aria-label="Close guide"><i data-icon="X"></i></button>
       </div>
-      <p>Enter a positive whole number. Each row shows its value in binary, starting with your number at step 0. The rightmost square is the ones place.</p>
-      <div class="legend">
-        <span><i class="one"></i>1</span><span><i class="zero"></i>0</span><span><i class="empty"></i>Empty</span>
-      </div>
-      <p>If the last square is black, the number is even. Divide by 2 to get the next row. If it’s white, the number is odd. Multiply by 3 and add 1. The path stops at 1.</p>
+      <p>Enter a positive whole number in decimal. Choose <strong>Base 2</strong> (binary) or <strong>Base 3</strong> (ternary) to see its digits, starting at step 0. The rightmost square is the ones place.</p>
+      <div class="legend" role="group" aria-label="Cell colors"></div>
+      <p id="parity-hint"></p>
+      <p>Divide even numbers by 2. For odd numbers, multiply by 3 and add 1. The path stops at 1.</p>
       <p>For example, 6 traces <strong>6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1</strong>. Long paths pause in batches. Choose <strong>Continue sequence</strong> to compute more rows.</p>
       <h3>Compare two paths</h3>
       <p>Choose <strong>Compare</strong>, enter any two positive whole numbers and press <strong>Run</strong>. Both paths start at step 0. Drag A to pan both paths or drag B to move it by whole rows and columns. Use <strong>Move path B</strong> for precise adjustments.</p>
@@ -208,7 +209,8 @@
       <p>After 3n + 1, choose <strong>Halve once</strong> to divide by 2 once, or <strong>Until odd</strong> to keep halving until the result is odd. From 5, the next row is 16 with acceleration off, 8 with one halving, or 1 with all halvings. The stats count only the rows shown.</p>
       <h3>Row shifts</h3>
       <p>By default, each row shifts the next row according to its parity. Shifts add up. Negative values move left and positive values move right.</p>
-      <p>Check <strong>Include skipped halvings</strong> to add the even shift for every division by 2 inside an accelerated odd step. With <strong>Even steps</strong> set to −1, three halvings move the row three cells left, keeping the surviving bits aligned.</p>
+      <p>In base 3, <strong>3n + 1</strong> appends a green 1. With acceleration off, set <strong>Odd steps</strong> to +1 to keep the other digits aligned.</p>
+      <p>Check <strong>Include skipped halvings</strong> to add the even shift for every division by 2 inside an accelerated odd step. With <strong>Even steps</strong> set to −1, three halvings move the row three cells left, keeping the surviving bits aligned in base 2.</p>
       <h3>Exploring the path</h3>
       <ul>
         <li>Drag to pan. Scroll or pinch to zoom around a point.</li>

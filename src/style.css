@@ -62,13 +62,13 @@ svg { flex-shrink: 0; height: 17px; width: 17px; stroke-width: 1.8 }
 .accent:hover, #link[aria-pressed=true]:hover { color: #d7ff9e }
 header { flex: none; height: 68px; padding: 0 var(--pad); gap: 24px; border-bottom: 1px solid var(--line) }
 h1 { font-size: 21px; font-weight: 625; letter-spacing: -.75px; gap: 13px; margin-right: auto }
-.legend { gap: 22px; color: #d1d1d5; font-size: 13px }
-header .legend { padding-right: 25px; border-right: 1px solid #393a3d; height: 23px }
+.display { display: flex; align-items: center; gap: 22px; flex-shrink: 0 }
+.display label { padding-inline: 13px }
+.legend { gap: 18px; color: #d1d1d5; font-size: 13px }
+header .legend { width: 230px; justify-content: space-between; padding-right: 24px; border-right: 1px solid #393a3d; height: 23px }
 .legend span { gap: 8px }
 .legend i { display: block; width: 14px; height: 14px; border-radius: 2px }
-.one { background: white }
-.zero { background: black; border: 1px solid #5c5d61 }
-.empty { background: var(--gray) }
+.legend .zero { border: 1px solid #5c5d61 }
 #help { color: #c8c9ce; height: 38px }
 #help:hover { color: white }
 #help svg { width: 18px; height: 18px }
@@ -154,14 +154,14 @@ dd { color: var(--bright); text-align: right; font: 475 14px/1.45 var(--mono); o
 #more { margin-top: 14px; width: 100% }
 .acceleration { border: 0; margin: 16px 0 0; padding: 0; min-width: 0 }
 .acceleration legend { padding: 0; margin-bottom: 8px; color: #dedee0 }
-.acceleration div, .stepper {
+.segmented, .stepper {
   display: flex;
   background: #101113;
   border: 1px solid #393a3e;
   border-radius: 8px;
 }
-.acceleration div { padding: 3px; gap: 2px }
-.acceleration label {
+.segmented { padding: 3px; gap: 2px }
+.segmented label {
   position: relative;
   flex: 1 0 auto;
   text-align: center;
@@ -171,10 +171,10 @@ dd { color: var(--bright); text-align: right; font: 475 14px/1.45 var(--mono); o
   border-radius: 5px;
   color: #c8c9ce;
 }
-.acceleration input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
-.acceleration label:hover, .stepper button:hover { background: #28292c }
-.acceleration label:has(:checked) { color: var(--accent); background: #303431 }
-.acceleration label:has(:focus-visible) { outline: 2px solid var(--accent) }
+.segmented input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.segmented label:hover, .stepper button:hover { background: #28292c }
+.segmented label:has(:checked) { color: var(--accent); background: #303431 }
+.segmented label:has(:focus-visible) { outline: 2px solid var(--accent) }
 .shifts .heading { margin-bottom: 10px }
 #clear-shifts { height: 24px }
 #clear-shifts:disabled { color: var(--dim); opacity: .75 }
@@ -334,8 +334,8 @@ dialog li::marker { color: var(--accent) }
   .pair-bar div:last-child { justify-content: flex-end }
   .hints span:last-child { display: none }
   .hints { gap: 14px }
-  header { gap: 17px }
-  header .legend { padding-right: 17px; gap: 15px }
+  header, .display { gap: 14px }
+  header .legend { width: 202px; padding-right: 14px; gap: 12px }
 }
 @media (max-width: 740px) {
   .pair-bar { padding: 5px 10px; gap: 6px }
@@ -347,17 +347,30 @@ dialog li::marker { color: var(--accent) }
   .comparing #inspector dd { font-size: 12px }
   .comparing #operation { display: none }
 }
-@media (max-width: 865px) {
+@media (max-width: 900px) {
   .hints span:nth-child(2) { display: none }
   #help span { display: none }
+  #help { width: 40px }
+}
+@media (max-width: 830px) {
+  #export span { display: none }
+  #export { width: 40px; padding: 0 }
+}
+@media (max-width: 740px), (max-height: 499px) {
+  header { flex-wrap: wrap; height: auto; row-gap: 0; padding-top: 5px }
+  .display { order: 1; width: 100%; justify-content: space-between; gap: 6px; padding-block: 4px 8px }
+  .display label { padding-inline: 9px }
+  header .legend { width: auto; padding: 0; border: none; gap: 10px; font-size: 12px }
+  header .legend span { gap: 5px }
+  header .legend i { width: 12px; height: 12px }
 }
 @media (max-width: 479px), (max-width: 740px) and (min-height: 500px) {
   :root { --pad: 16px; --space: clamp(11px, 10vh - 73px, 19px) }
   main { flex-direction: column }
-  header { height: 54px; gap: 12px }
+  header { column-gap: 12px }
   h1 { font-size: 18px; gap: 9px }
   h1 img { width: 25px; height: 25px }
-  header .legend, #export span, .hints, .examples, #start-form .heading label { display: none }
+  .hints, .examples, #start-form .heading label { display: none }
   #help, #export { height: 44px; width: 44px; padding: 0 }
   aside { width: 100%; padding: 0; overflow: visible }
   #start-form { display: grid; padding: 10px var(--pad) 13px; gap: 9px; grid-template-columns: minmax(0,1fr) auto auto; align-items: center }
@@ -389,16 +402,20 @@ dialog li::marker { color: var(--accent) }
   #controls.paused::after { content: ''; width: 7px; height: 7px; background: #f7c983; border-radius: 50% }
   #inspector { padding: 4px 16px 8px; max-height: max(100px, 33%) }
 }
+@media (max-width: 340px) {
+  .display label { padding-inline: 6px }
+  header .legend { gap: 8px }
+}
 
 /* Use the full height for the plot on landscape phones. */
 @media (min-width: 480px) and (max-height: 499px) {
   :root { --pad: 14px; --sidebar: clamp(252px, 34vw, 292px) }
-  header { position: absolute; width: var(--sidebar); height: 52px; gap: 4px; padding: 0 8px 0 var(--pad) }
+  header { position: absolute; width: var(--sidebar); height: 104px; column-gap: 4px; padding-inline: var(--pad) 8px }
   h1 { font-size: 16px; gap: 7px }
   h1 img { width: 22px; height: 22px }
-  header .legend, #help span, #export span, .hints { display: none }
+  #help span, #export span, .hints, header .legend span:last-child { display: none }
   #help, #export { width: 40px; height: 40px; padding: 0 }
-  aside { width: var(--sidebar); margin-top: 52px }
+  aside { width: var(--sidebar); margin-top: 104px }
   footer { padding: 0 8px }
   #inspector { max-height: 40%; padding: 2px 12px 6px }
   .inspect-title { margin-bottom: 0 }
@@ -413,7 +430,7 @@ dialog li::marker { color: var(--accent) }
   footer { height: 48px }
   #position { font-size: 11px; margin-right: 6px }
   #link, #random, .view-actions button, #more, .examples button { min-height: 40px }
-  .acceleration label { line-height: 38px }
+  .segmented label { line-height: 38px }
   .stepper button { width: 42px; height: 42px }
   .stepper input { font-size: 16px }
   #clear-shifts { height: 40px; margin-block: -8px; min-width: 44px }

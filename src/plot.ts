@@ -1,5 +1,13 @@
 import { View, type Track } from './view.ts'
 
+export const palettes = {
+  2: ['#000', '#fff'],
+  3: ['#f43f47', '#32e479', '#245bfa'],
+}
+
+// Retain only the ternary rows drawn on the last frame of each track.
+const drawnRows = new WeakMap<Track, Map<number, string>>()
+
 function background(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = '#888'
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
@@ -15,6 +23,9 @@ function localRows(track: Track, view: View) {
 /** Snap axis-aligned cells to device pixels. Rounding before a tilt would distort the slope. */
 function cells(ctx: CanvasRenderingContext2D, track: Track, view: View, grid: boolean, ratio: number) {
   const { dx, dy, columns, visible } = view
+  const colors = palettes[track.base]
+  const previous = drawnRows.get(track)
+  const current = track.base === 3 ? new Map<number, string>() : null
   const { first, last } = localRows(track, view)
   const w = dx * ratio, h = dy * ratio
   const snap = view.angle % 90 && w >= 1 && h >= 1 ? (n: number) => n : Math.round
@@ -35,15 +46,17 @@ function cells(ctx: CanvasRenderingContext2D, track: Track, view: View, grid: bo
     const end = track.col + track.layout.ends[i]
     const start = end - track.layout.widths[i]
     if (end <= left || start >= right || (view.angle && !view.rowVisible(row))) continue
-    const bits = track.path.rows[i].toString(2)
+    const digits = previous?.get(i) ?? track.path.rows[i].toString(track.base)
+    current?.set(i, digits)
     for (let col = Math.max(left, start); col < Math.min(right, end); col++) {
       const px = snap(col * w)
       const width = snap((col + 1) * w) - px - gapX
       if (width <= 0) continue
-      ctx.fillStyle = bits[col - start] === '1' ? '#fff' : '#000'
+      ctx.fillStyle = colors[Number(digits[col - start])]
       ctx.fillRect(px, top, width, height)
     }
   }
+  if (current) drawnRows.set(track, current)
   ctx.restore()
 }
 
@@ -62,7 +75,7 @@ function rulers(ctx: CanvasRenderingContext2D, view: View, track: Track) {
   const compact = width < 300
   const labelEvery = spacing(dy, 60)
   const stepEvery = dy < 7 ? labelEvery : 1
-  const bitEvery = dx >= 12 ? 4 : spacing(dx, 45)
+  const digitEvery = dx >= 12 ? 4 : spacing(dx, 45)
   ctx.font = compact ? '500 11px "Geist Mono", monospace' : '500 12px "Geist Mono", monospace'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = '#202122'
@@ -81,19 +94,19 @@ function rulers(ctx: CanvasRenderingContext2D, view: View, track: Track) {
     }
   }
   if (visible.top < top - 30) {
-    const step = dx < 7 ? bitEvery : 1
+    const step = dx < 7 ? digitEvery : 1
     ctx.textAlign = 'center'
-    // Bit zero stays over the starting number's ones place, even when later rows move right.
+    // Position zero stays over the starting number's ones place, even when later rows move right.
     const origin = layout.ends[0]
     const zero = (col + origin) * dx
     const min = Math.max(view.angle ? 0 : origin - layout.columns, Math.floor((zero - visible.right) / dx))
     const max = Math.min((view.angle ? layout.widths[0] : origin) - 1, Math.ceil((zero - visible.left) / dx))
-    for (let bit = Math.ceil(min / step) * step; bit <= max; bit += step) {
-      const px = Math.floor(zero - (bit + .5) * dx)
-      const major = bit % bitEvery === 0
+    for (let digit = Math.ceil(min / step) * step; digit <= max; digit += step) {
+      const px = Math.floor(zero - (digit + .5) * dx)
+      const major = digit % digitEvery === 0
       ctx.fillStyle = major ? '#202122' : '#525252'
       ctx.fillRect(px, top - (major ? 13 : 9), 1, major ? 9 : 5)
-      if (major) ctx.fillText(String(bit), px, top - 24)
+      if (major) ctx.fillText(String(digit), px, top - 24)
     }
   }
   const tools = compact ? 0 : width < 600 ? 54 : 64
@@ -187,7 +200,7 @@ export function exportPath(a: Track, view: View, grid: boolean, b?: Track) {
   }
   const link = document.createElement('a')
   const starts = tracks.map(t => t.path.rows[0].toString().slice(0, 45))
-  link.download = 'collatz-' + starts.join('-vs-') + '.png'
+  link.download = 'collatz-' + starts.join('-vs-') + (a.base === 3 ? '-base3' : '') + '.png'
   link.href = canvas.toDataURL('image/png')
   link.click()
 }

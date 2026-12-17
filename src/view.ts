@@ -1,23 +1,38 @@
 import type { Sequence } from './sequence.ts'
 
+export type Base = 2 | 3
+
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 
 /** Each row's width and exclusive right edge in cells from the leftmost occupied column. */
-export function layoutRows({ rows, halvings }: Sequence, odd = 0, even = 0, includeSkipped = false) {
+export function layoutRows({ rows, halvings }: Sequence, odd = 0, even = 0, includeSkipped = false, base: Base = 2) {
   const ends: number[] = []
   const widths: number[] = []
 
   // Accumulate relative to the ones place of step 0, then translate the whole path.
-  let left = 0, right = 0, offset = 0, bits = 0
+  let left = 0, right = 0, offset = 0, width = 0
+  let place = 1n
   for (let i = 0; i < rows.length; i++) {
     const fromOdd = i > 0 && (rows[i - 1] & 1n) !== 0n
     if (fromOdd) offset += odd
     if (!fromOdd || includeSkipped) offset += halvings[i] * even
-    // Halving an even number always removes one bit, even for very wide inputs.
-    bits = i === 0 || fromOdd ? rows[i].toString(2).length : bits - 1
-    widths.push(bits)
+    if (base === 2) {
+      width = i === 0 || fromOdd ? rows[i].toString(2).length : width - 1
+    } else if (i === 0 || halvings[i] > 1) {
+      // Track the leading power of 3 so wide offscreen rows need no digit string.
+      // Only a step with multiple halvings can cross more than one power.
+      width = rows[i].toString(3).length
+      place = 3n ** BigInt(width - 1)
+    } else if (rows[i] < place) {
+      width--
+      place /= 3n
+    } else if (fromOdd && rows[i] >= 3n * place) {
+      width++
+      place *= 3n
+    }
+    widths.push(width)
     ends.push(offset)
-    left = Math.min(left, offset - bits)
+    left = Math.min(left, offset - width)
     right = Math.max(right, offset)
   }
   for (let i = 0; i < ends.length; i++) ends[i] -= left
@@ -25,7 +40,7 @@ export function layoutRows({ rows, halvings }: Sequence, odd = 0, even = 0, incl
 }
 
 type Layout = ReturnType<typeof layoutRows>
-export type Track = { path: Sequence, layout: Layout, row: number, col: number }
+export type Track = { path: Sequence, base: Base, layout: Layout, row: number, col: number }
 
 /** Offset B's step zero and ones place relative to A, keeping both in one coordinate system. */
 export function placeTracks(a: Track, b: Track, rows: number, columns: number): Layout {
@@ -135,11 +150,11 @@ export class View {
   get first() { return clamp(Math.floor(this.visible.top / this.dy), 0, this.rows - 1) }
   get last() { return clamp(Math.ceil(this.visible.bottom / this.dy) - 1, 0, this.rows - 1) }
 
-  private rowBox(row: number, bits: number, dx = this.dx, dy = this.dy, end = this.rowEnd(row)) {
-    return rotatedBox((end - bits) * dx, row * dy, bits * dx, dy, this.cos, this.sin)
+  private rowBox(row: number, width: number, dx = this.dx, dy = this.dy, end = this.rowEnd(row)) {
+    return rotatedBox((end - width) * dx, row * dy, width * dx, dy, this.cos, this.sin)
   }
 
-  // A rotated viewport's projected corners can span rows whose bits are entirely off screen.
+  // A rotated viewport's projected corners can span rows whose digits are entirely off screen.
   rowVisible(row: number) {
     const visible = this.visible
     const end = this.rowEnd(row) * this.dx
@@ -192,7 +207,7 @@ export class View {
     this.base = clamp(Math.floor(span / this.columns), 1, 36)
     this.dx = this.dy = this.base
     const extra = this.availableWidth - this.columns * this.dx
-    // For wide paths start with the low bits of the first row visible.
+    // For wide paths start with the low digits of the first row visible.
     const start = Math.min(0, this.availableWidth - this.rowEnd(0) * this.dx)
     this.x = Math.round(this.left + (extra < 0 ? start : extra / 2))
     this.y = this.top
