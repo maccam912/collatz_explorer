@@ -5,7 +5,7 @@ export type Base = 2 | 3
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 
 /** Each row's width and exclusive right edge in cells from the leftmost occupied column. */
-export function layoutRows({ rows, halvings }: Sequence, odd = 0, even = 0, includeSkipped = false, base: Base = 2) {
+export function layoutRows({ rows, halvings, rule }: Sequence, odd = 0, even = 0, includeSkipped = false, base: Base = 2) {
   const ends: number[] = []
   const widths: number[] = []
 
@@ -15,8 +15,11 @@ export function layoutRows({ rows, halvings }: Sequence, odd = 0, even = 0, incl
   for (let i = 0; i < rows.length; i++) {
     const fromOdd = i > 0 && (rows[i - 1] & 1n) !== 0n
     if (fromOdd) offset += odd
-    if (!fromOdd || includeSkipped) offset += halvings[i] * even
-    if (base === 2) {
+    if (!rule && (!fromOdd || includeSkipped)) offset += halvings[i] * even
+    if (rule) {
+      if (i > 0 && !fromOdd) offset += even
+      width = rows[i].toString(base).length
+    } else if (base === 2) {
       width = i === 0 || fromOdd ? rows[i].toString(2).length : width - 1
     } else if (i === 0 || halvings[i] > 1) {
       // Track the leading power of 3 so wide offscreen rows need no digit string.

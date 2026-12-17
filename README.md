@@ -15,6 +15,12 @@ npm run dev
 
 Open the URL printed by Vite. Enter a positive decimal integer and press Enter or choose **Run**.
 
+## Custom rules
+
+Open **Sequence rule** under **Controls** on mobile or in the desktop sidebar. Choose whether divisibility by `d` or its opposite triggers `a × n + b`. The other branch divides by `c`, rounding down to keep every row integral. Use positive integers for `c` and `d` and signed integers for `a` and `b`.
+
+**Apply rule** recomputes the loaded paths and sets the rule for subsequent runs. With the initial custom settings, 4 → 13 → 6 → 3 → 1 → 0 → 1. Custom paths include the first repeated row, stop before negative results, and pause in batches during long runs. **Use classic** restores the usual stop at 1 and odd-step acceleration controls.
+
 ## Compare two paths
 
 Choose **Compare**. The current start becomes A and the second field starts at 31. Enter any two positive whole numbers and choose **Run**. Both fields accept integers beyond JavaScript’s safe integer range.

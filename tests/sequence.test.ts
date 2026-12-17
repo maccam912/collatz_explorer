@@ -130,3 +130,18 @@ test('very wide values preserve parity and all bits', () => {
   assert.equal(path.rows[4000], 1n << 96n)
   assert.equal(path.rows.at(-1), 1n)
 })
+
+test('custom paths detect repeats across batches, including zero', () => {
+  const rule = { d: 4n, a: 3n, b: 1n, c: 2n, invert: false }
+  const path = new Sequence(4n, rule)
+  path.append(5)
+  assert.equal(path.done, false)
+  path.append(10)
+  assert.deepEqual(path.rows, [4n, 13n, 6n, 3n, 1n, 0n, 1n])
+  assert.equal(path.stop, 'Cycle of 2')
+  assert.throws(() => new Sequence(4n, { ...rule, d: 0n }), RangeError)
+  const inverted = new Sequence(8n, { ...rule, invert: true, a: -1n })
+  inverted.append(10)
+  assert.deepEqual(inverted.rows, [8n, 4n, 2n])
+  assert.equal(inverted.stop, 'Next value negative')
+})

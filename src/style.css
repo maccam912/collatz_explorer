@@ -471,3 +471,21 @@ dialog li::marker { color: var(--accent) }
   .comparing #quick-zoom { bottom: 0 }
   .comparing #quick-zoom .icon { width: 100%; height: min(44px, 33cqh) }
 }
+
+#rules { margin-top: 12px; font-size: 13px }
+#rules summary { cursor: pointer; padding-block: 4px }
+#active-rule { float: right; color: var(--accent) }
+#rule-form, #rule-form div { display: flex; gap: 8px }
+#rule-form { margin-top: 8px; flex-direction: column }
+#rule-form div { align-items: center; flex-wrap: wrap }
+#rule-form input, #condition {
+  background: #101113;
+  border: 1px solid #393a3e;
+  border-radius: 6px;
+  padding: 6px;
+  color: var(--bright);
+}
+#rule-form input { width: 54px; font: 16px var(--mono); text-align: center }
+#rule-form label { color: var(--accent); white-space: nowrap }
+#rule-form p, #outcomes { font-size: 12px; color: var(--dim) }
+#rule-form button { flex: 1; justify-content: center; height: 36px }

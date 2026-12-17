@@ -61,6 +61,25 @@
               <div><dt id="width-label">Max bit width</dt><dd id="bits"></dd><dd class="pair-only" id="bits-b"></dd></div>
             </dl>
             <button id="more" class="surface" hidden>Continue sequence</button>
+            <p id="outcomes" hidden></p>
+            <details id="rules">
+              <summary>Sequence rule <span id="active-rule">Classic</span></summary>
+              <form id="rule-form">
+                <div>If n
+                  <select id="condition" aria-label="Divisibility condition">
+                    <option value="yes">is divisible by</option>
+                    <option value="no">is not divisible by</option>
+                  </select>
+                  <label>d <input id="rule-d" value="4" inputmode="numeric" required pattern="0*[1-9][0-9]*" title="Positive integer"></label>
+                </div>
+                <div>Then <label>a <input id="rule-a" value="3" required pattern="[+\-]?[0-9]+" title="Integer"></label>
+                  × n + <label>b <input id="rule-b" value="1" required pattern="[+\-]?[0-9]+" title="Integer"></label>
+                </div>
+                <div>Otherwise n ÷ <label>c <input id="rule-c" value="2" inputmode="numeric" required pattern="0*[1-9][0-9]*" title="Positive integer"></label></div>
+                <p>Division rounds down. Stop at a repeat or before a negative result.</p>
+                <div><button class="primary">Apply rule</button><button type="button" class="surface" id="classic">Use classic</button></div>
+              </form>
+            </details>
             <fieldset class="acceleration">
               <legend>Accelerate odd steps</legend>
               <div class="segmented">
@@ -205,6 +224,8 @@
       <h3>Compare two paths</h3>
       <p>Choose <strong>Compare</strong>, enter any two positive whole numbers and press <strong>Run</strong>. Both paths start at step 0. Drag A to pan both paths or drag B to move it by whole rows and columns. Use <strong>Move path B</strong> for precise adjustments.</p>
       <p>Choose <strong>Align match</strong> to line up the first shared value. For 27 and 31, step 5 of A matches step 0 of B. Select either plot to inspect the two rows together. <strong>Reset offsets</strong> lines up the starts again. Choose <strong>Compare</strong> again to return to A alone.</p>
+      <h3>Custom rules</h3>
+      <p>Open <strong>Sequence rule</strong> and choose <strong>Apply rule</strong> to run both paths with your settings. For example, with d = 4, a = 3, b = 1 and c = 2, the path from 4 goes 4 → 13 → 6 → 3 → 1 → 0 → 1. Division rounds down. Custom paths can pass through 1 and 0. They stop at the first repeat or before a negative value. Odd and even shifts still follow parity.</p>
       <h3>Accelerate odd steps</h3>
       <p>After 3n + 1, choose <strong>Halve once</strong> to divide by 2 once, or <strong>Until odd</strong> to keep halving until the result is odd. From 5, the next row is 16 with acceleration off, 8 with one halving, or 1 with all halvings. The stats count only the rows shown.</p>
       <h3>Row shifts</h3>

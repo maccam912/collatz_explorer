@@ -37,7 +37,16 @@ export function firstCommonRow(a: readonly bigint[], b: readonly bigint[]) {
   return null
 }
 
+export type Rule = Readonly<{ d: bigint, a: bigint, b: bigint, c: bigint, invert: boolean }>
+
+export function multiplyBranch(n: bigint, rule: Rule) {
+  return (n % rule.d === 0n) !== rule.invert
+}
+
 export class Sequence {
+  readonly rule?: Rule
+  private readonly seen = new Map<string, number>()
+  stop = ''
   readonly rows: bigint[] = []
   /** Divisions by two taken to reach each row, including those folded into an odd step. */
   readonly halvings: number[] = []
@@ -46,14 +55,27 @@ export class Sequence {
   maxBits: number
   done = false
 
-  constructor(start: bigint, acceleration: Acceleration = 'off') {
+  constructor(start: bigint, mode: Acceleration | Rule = 'off') {
     if (start < 1n) throw new RangeError('The starting number must be greater than zero.')
-    this.acceleration = acceleration
+    if (typeof mode !== 'string') {
+      if (mode.c < 1n || mode.d < 1n) throw new RangeError('c and d must be positive.')
+      this.rule = mode
+    }
+    this.acceleration = typeof mode === 'string' ? mode : 'off'
     this.peak = start
     this.maxBits = start.toString(2).length
   }
 
-  /** The starting number and the final 1 each count as one row. */
+  private step(n: bigint) {
+    const rule = this.rule
+    if (!rule) return nextStep(n, this.acceleration)
+    return {
+      value: multiplyBranch(n, rule) ? rule.a * n + rule.b : n / rule.c,
+      halvings: 0,
+    }
+  }
+
+  /** Include the starting and terminal rows. Bound growing custom paths per batch. */
   append(limit: number): void {
     if (!Number.isSafeInteger(limit) || limit < 0) {
       throw new RangeError('Row count must be a nonnegative safe integer.')
@@ -61,15 +83,33 @@ export class Sequence {
     if (this.done || limit === 0) return
 
     const oldPeak = this.peak
+    let remainingBits = 8_000_000
     let previous = this.rows.at(-1)
     for (let i = 0; i < limit; i++) {
       const { value, halvings } = previous === undefined
         ? { value: oldPeak, halvings: 0 }
-        : nextStep(previous, this.acceleration)
+        : this.step(previous)
+      if (value < 0n) {
+        this.stop = 'Next value negative'
+        this.done = true
+        break
+      }
       this.rows.push(value)
       this.halvings.push(halvings)
       if (value > this.peak) this.peak = value
-      if (value === 1n) {
+      if (this.rule) {
+        const key = value.toString(16)
+        const prior = this.seen.get(key)
+        if (prior !== undefined) {
+          this.stop = 'Cycle of ' + (this.rows.length - 1 - prior)
+          this.done = true
+          break
+        }
+        this.seen.set(key, this.rows.length - 1)
+        remainingBits -= key.length * 4
+        if (remainingBits <= 0) break
+      } else if (value === 1n) {
+        this.stop = 'Reached 1'
         this.done = true
         break
       }

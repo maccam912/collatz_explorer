@@ -4,7 +4,7 @@ import {
   Hand, Link2, Link2Off, Maximize, Minimize, Minus, Mouse, MousePointer2, Move, MoveHorizontal, MoveVertical,
   Play, Plus, SlidersHorizontal, X,
 } from 'lucide'
-import { firstCommonRow, parseStart, Sequence, type Acceleration } from './sequence.ts'
+import { firstCommonRow, multiplyBranch, type Rule, parseStart, Sequence, type Acceleration } from './sequence.ts'
 import { View, clamp, layoutRows, matchOffset, placeTracks, type Base, type Track } from './view.ts'
 import { exportPath, paint, palettes } from './plot.ts'
 import { enableGestures } from './pointer.ts'
@@ -39,6 +39,7 @@ const clearShifts = byId<HTMLButtonElement>('clear-shifts')
 const resetOffset = byId<HTMLButtonElement>('reset-offset')
 const oddRule = { off: '3n + 1', once: '(3n + 1) / 2', odd: '3n + 1, then halve until odd' }
 const view = new View()
+let rule: Rule | undefined
 let base: Base = 2
 let a: Track
 let b: Track | undefined
@@ -99,6 +100,13 @@ function updateInspector() {
   if (b) {
     const other = showRow(b, selected, '-b', 'B · ')
     byId('operation').textContent = other === n ? 'Same value' : ''
+  } else if (rule) {
+    const { a: factor, b: add, c } = rule
+    byId('operation').textContent = a.path.done && selected === a.path.rows.length - 1
+      ? a.path.stop
+      : multiplyBranch(n, rule)
+        ? factor + ' × n ' + (add < 0n ? '− ' + -add : '+ ' + add)
+        : '⌊n / ' + c + '⌋'
   } else {
     byId('operation').textContent = n === 1n ? 'End of path' : n % 2n ? 'Odd · ' + oddRule[a.path.acceleration] : 'Even · n / 2'
   }
@@ -256,7 +264,10 @@ function refresh(first: Sequence, second?: Sequence, reset = true) {
       : 'Continue the sequences to look for a shared value'
   }
   const done = a.path.done && (!b || b.path.done)
-  byId('state').textContent = done ? (b ? 'Both reached 1' : 'Reached 1') : 'Paused'
+  byId('state').textContent = !done ? 'Paused' : !b ? first.stop : rule ? 'Both stopped' : 'Both reached 1'
+  const outcomes = byId('outcomes')
+  outcomes.hidden = !rule || !second
+  if (rule && second) outcomes.textContent = 'A · ' + (first.stop || 'Paused') + ' / B · ' + (second.stop || 'Paused')
   byId('state').classList.toggle('paused', !done)
   byId('controls').classList.toggle('paused', !done)
   byId('more').hidden = done
@@ -278,7 +289,7 @@ function appendBatch(path: Sequence) {
 }
 
 function newPath(start: bigint) {
-  const path = new Sequence(start, acceleration())
+  const path = new Sequence(start, rule ?? acceleration())
   appendBatch(path)
   return path
 }
@@ -396,6 +407,28 @@ for (const option of document.querySelectorAll<HTMLInputElement>('input[name=bas
     resize()
   }
 }
+
+function applyRule(next?: Rule) {
+  rule = next
+  byId('active-rule').textContent = rule ? 'Custom' : 'Classic'
+  document.querySelector<HTMLElement>('.acceleration')!.hidden = !!rule
+  document.querySelector<HTMLElement>('.skipped')!.hidden = !!rule
+  const fit = view.mode === 'fit'
+  followMatch = false
+  setOffsets(0, 0)
+  refresh(newPath(a.path.rows[0]), b && newPath(b.path.rows[0]))
+  if (fit) view.fit()
+}
+
+byId('rule-form').onsubmit = event => {
+  event.preventDefault()
+  const read = (name: string) => BigInt(byId<HTMLInputElement>('rule-' + name).value)
+  applyRule({
+    d: read('d'), a: read('a'), b: read('b'), c: read('c'),
+    invert: byId<HTMLSelectElement>('condition').value === 'no',
+  })
+}
+byId('classic').onclick = () => applyRule()
 
 for (const option of document.querySelectorAll<HTMLInputElement>('input[name=acceleration]')) {
   option.onchange = () => {
@@ -556,7 +589,7 @@ document.addEventListener('keydown', event => {
     else if (document.body.classList.contains('expanded')) expand()
     return
   }
-  if (event.target instanceof HTMLInputElement) return
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
   switch (event.key) {
     case '=': case '+': zoom(1.25); break
     case '-': zoom(.8); break
