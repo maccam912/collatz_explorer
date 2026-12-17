@@ -4,8 +4,9 @@ import { firstCommonRow, nextValue, parseStart, Sequence } from '../src/sequence
 
 test('accepts a positive decimal integer without rounding', () => {
   assert.equal(parseStart('  0009007199254740993\n'), 9007199254740993n)
+  assert.equal(parseStart('9,007,199,254,740,993'), 9007199254740993n)
   assert.equal(parseStart('1' + '0'.repeat(1000)), 10n ** 1000n)
-  for (const text of ['', ' ', '0', '000', '-5', '+5', '2.0', '1e3', '1 2', '0x9', '0b10']) {
+  for (const text of ['', ' ', ',', '0,000', '0', '000', '-5', '+5', '2.0', '1e3', '1 2', '0x9', '0b10']) {
     assert.throws(() => parseStart(text), /positive whole number|greater than zero/)
   }
   assert.throws(() => new Sequence(-1n), RangeError)

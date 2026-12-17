@@ -1,5 +1,5 @@
 export function parseStart(text: string): bigint {
-  const digits = text.trim()
+  const digits = text.replace(/,/g, '').trim()
   if (!/^[0-9]+$/.test(digits)) {
     throw new Error('Enter a positive whole number using digits 0–9.')
   }
