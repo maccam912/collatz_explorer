@@ -489,3 +489,90 @@ dialog li::marker { color: var(--accent) }
 #rule-form label { color: var(--accent); white-space: nowrap }
 #rule-form p, #outcomes { font-size: 12px; color: var(--dim) }
 #rule-form button { flex: 1; justify-content: center; height: 36px }
+
+.view-switch { flex: none; }
+.view-switch label { line-height: 32px; padding-inline: 11px; }
+body.rewriting aside, body.rewriting .display, body.rewriting #export,
+body.rewriting .pair-bar, body.rewriting #stage, body.rewriting #inspector,
+body.rewriting footer { display: none; }
+body.rewriting header { position: static; width: auto; }
+body.rewriting #workspace { background: #101113; }
+#rewrite-view { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #101113; }
+.rewrite-controls { flex: none; display: grid; gap: 10px; padding: 16px 22px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.rewrite-start-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.rewrite-start-row > label { color: #dedee0; font-size: 13px; }
+#rewrite-start { flex: 1; min-width: 180px; height: 38px; padding: 0 11px; border: 1px solid #393a3e; border-radius: 6px; background: #101113; color: var(--bright); font: 15px var(--mono); }
+#rewrite-start:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px #b5f5691a; }
+#rewrite-start[aria-invalid=true] { border-color: #f59789; }
+.rewrite-start-row .segmented { flex: none; }
+.rewrite-start-row .primary { width: auto; flex: 0 0 auto; height: 38px; white-space: nowrap; }
+.rewrite-rule-editor { display: grid; gap: 5px; }
+.rewrite-rule-editor label { color: #dedee0; font-size: 13px; }
+.rewrite-rule-editor label span { color: var(--dim); font-size: 12px; }
+#rewrite-rules { width: 100%; height: 112px; min-height: 72px; resize: vertical; padding: 8px 10px; border: 1px solid #393a3e; border-radius: 6px; background: #101113; color: var(--bright); font: 12px/1.35 var(--mono); tab-size: 2; }
+#rewrite-rules:focus { outline: none; border-color: var(--accent); }
+.rewrite-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rewrite-options .skipped { margin: 0; min-height: 28px; }
+#rewrite-reset { height: 32px; padding-inline: 11px; white-space: nowrap; }
+#rewrite-error { color: #f7a29a; font-size: 13px; }
+.rewrite-summary { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; padding: 8px 22px; border-bottom: 1px solid var(--line); color: var(--dim); font-size: 12px; }
+#rewrite-state { color: var(--accent); }
+.rewrite-summary code, .rewrite-summary output { color: var(--bright); font: 12px var(--mono); user-select: all; overflow-wrap: anywhere; }
+.rewrite-stage { flex: 1; min-height: 0; overflow: auto; background: #101113; }
+.rewrite-rows { min-width: max-content; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 12px 22px 20px; }
+.rewrite-row { min-width: max-content; padding: 7px 10px 9px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.rewrite-row:hover { background: #ffffff05; }
+.rewrite-row.selected { background: #b5f5690b; border-color: #b5f56955; }
+.rewrite-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rewrite-row-meta { display: flex; align-items: center; gap: 10px; min-width: max-content; color: var(--dim); font: 12px var(--mono); }
+.rewrite-step { min-width: 48px; }
+.rewrite-rule { color: var(--accent); }
+.rewrite-value { margin-left: auto; color: var(--bright); font: 12px var(--mono); user-select: all; }
+.rewrite-string { position: relative; flex: none; height: 36px; margin-top: 5px; }
+.rewrite-digit { position: absolute; bottom: 0; width: 12px; height: 34px; }
+.rewrite-dot { position: absolute; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: #888; }
+.rewrite-digit[data-base="2"] .upper { bottom: 13px; }
+.rewrite-digit[data-base="2"] .lower { bottom: 0; }
+.rewrite-digit[data-base="3"] .top { bottom: 26px; }
+.rewrite-digit[data-base="3"] .middle { bottom: 13px; }
+.rewrite-digit[data-base="3"] .bottom { bottom: 0; }
+.rewrite-dot.lit { background: #fff; }
+.rewrite-marker { position: absolute; bottom: 0; width: 28px; height: 34px; color: var(--dim); font: 18px/34px var(--mono); text-align: center; }
+.rewrite-navigation { flex: none; display: flex; align-items: center; gap: 12px; padding: 9px 22px; border-top: 1px solid var(--line); background: var(--bg); }
+.rewrite-navigation button { height: 32px; padding-inline: 13px; }
+#rewrite-position { margin-inline: auto; color: var(--dim); font: 12px var(--mono); }
+
+@media (max-width: 740px) {
+  .view-switch label { padding-inline: 8px; }
+  body.rewriting header { column-gap: 8px; padding-inline: 12px; }
+  body.rewriting h1 { font-size: 16px; gap: 7px; }
+  body.rewriting h1 img { width: 22px; height: 22px; }
+  body.rewriting .view-switch label { padding-inline: 5px; font-size: 12px; }
+  body.rewriting #help { width: 36px; min-width: 36px; height: 36px; }
+  .rewrite-controls { padding: 10px 14px; }
+  .rewrite-start-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .rewrite-start-row > label { grid-column: 1 / -1; }
+  #rewrite-start { width: 100%; min-width: 0; grid-column: 1; grid-row: 2; }
+  .rewrite-start-row .segmented { grid-column: 1; grid-row: 3; }
+  .rewrite-start-row .primary { grid-column: 2; grid-row: 2 / span 2; padding-inline: 10px; }
+  .rewrite-options { align-items: flex-start; }
+  .rewrite-options .skipped { font-size: 12px; }
+  .rewrite-summary { padding: 7px 14px; gap: 6px 12px; }
+  .rewrite-rows { padding: 9px 12px 16px; }
+  .rewrite-navigation { padding: 8px 14px; }
+}
+
+@media (min-width: 480px) and (max-height: 499px) {
+  body.rewriting header { height: 68px; padding-top: 0; }
+  body.rewriting #workspace { margin-top: 0; }
+  .rewrite-controls { padding-block: 8px; }
+  #rewrite-rules { height: 72px; }
+}
+
+@media (max-width: 380px) {
+  body.rewriting header { column-gap: 5px; padding-inline: 10px; }
+  body.rewriting h1 { font-size: 14px; gap: 5px; }
+  body.rewriting h1 img { width: 20px; height: 20px; }
+  body.rewriting .view-switch label { padding-inline: 4px; font-size: 11px; }
+  body.rewriting #help { width: 32px; min-width: 32px; height: 32px; }
+}

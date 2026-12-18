@@ -8,6 +8,7 @@ import { firstCommonRow, multiplyBranch, type Rule, parseStart, Sequence, type A
 import { View, clamp, layoutRows, matchOffset, placeTracks, type Base, type Track } from './view.ts'
 import { exportPath, paint, palettes } from './plot.ts'
 import { enableGestures } from './pointer.ts'
+import { setupRewriteView } from './rewrite-ui.ts'
 
 const icons = {
   AlignHorizontalSpaceAround, ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, ArrowUpToLine,
@@ -76,6 +77,7 @@ function visibleSelection() {
 }
 
 function resize() {
+  if (document.body.classList.contains('rewriting')) return
   // Keep a visible selection in view on rotation, but respect a deliberate pan away.
   const anchor = visibleSelection()
   view.resize(plot.clientWidth, plot.clientHeight)
@@ -583,6 +585,7 @@ byId('export').onclick = () => {
 
 document.addEventListener('keydown', event => {
   if (guide.open || event.metaKey || event.ctrlKey || event.altKey) return
+  if (document.body.classList.contains('rewriting')) return
   if (event.key === 'Escape') {
     if (document.body.classList.contains('open')) showControls(false)
     else if (selected !== null) inspect(null)
@@ -604,6 +607,7 @@ document.addEventListener('keydown', event => {
   event.preventDefault()
 })
 
+setupRewriteView()
 updateBaseLabels()
 run(input.value)
 new ResizeObserver(resize).observe(plot)

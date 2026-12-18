@@ -30,6 +30,12 @@ Choose **Compare**. The current start becomes A and the second field starts at 3
 - Select either plot to inspect both values at that position. A dash means the path has no row there. Zoom and rotation apply to both paths. **Fit both** shows the entire comparison and **Export PNG** saves it side by side.
 - **Reset offsets** lines up the starting rows and their ones places. Choose **Compare** again to return to A alone.
 
+## Rewrite view
+
+Choose **Rewrite** to paste string-rewrite rules and step through their results. The start field accepts a positive decimal integer or a rewrite string using `a`, `b`, `c`, `d`, `e`, `f` and `g`; `◁` and `▷` are accepted as the beginning and end markers. Decimal starts use **Base 2**, **Base 3**, or the shorter exact encoding in **Mixed** mode.
+
+Rules use one `left -> right` pair per line and apply at the rightmost match. Each vertical row shows the rewrite, resulting string, and exact decimal value. Binary digits use two dot stacks and ternary digits use three; the white dot indicates the digit value. Rows align to maximize matching digits. **Combine repeated rule applications** folds consecutive uses of the same rule into one displayed step. The original **Sequence** view remains available through the view switch.
+
 ## Reading the grid
 
 Choose **Base 2** (default) or **Base 3** above the plot. The switch changes the digits, colors, width statistics, inspector and PNG for both paths. Starting numbers and row values stay in decimal.

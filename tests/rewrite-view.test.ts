@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { alignmentOffsets } from '../src/rewrite-view.ts'
+
+test('row offsets preserve prefix matches when a rewrite shortens the string', () => {
+  const rows = [{ string: 'caaad' }, { string: 'caad' }, { string: 'cad' }, { string: 'cd' }]
+  const offsets = alignmentOffsets(rows)
+  assert.deepEqual(offsets.slice(1).map((offset, i) => offset - offsets[i]), [0, 0, 0])
+})
+
+test('row offsets choose the alignment with the most matching digits', () => {
+  const offsets = alignmentOffsets([{ string: 'caad' }, { string: 'aad' }])
+  assert.equal(offsets[1] - offsets[0], -1)
+})
+
+test('empty input has no alignment', () => {
+  assert.deepEqual(alignmentOffsets([]), [])
+})

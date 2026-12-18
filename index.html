@@ -12,6 +12,10 @@
   <body>
     <header>
       <h1><img src="./mark.svg" width="30" height="30" alt="">Collatz Explorer</h1>
+      <div class="segmented view-switch" role="radiogroup" aria-label="Explorer view">
+        <label><input type="radio" name="view" value="sequence" checked>Sequence</label>
+        <label><input type="radio" name="view" value="rewrite">Rewrite</label>
+      </div>
       <div class="display">
         <div class="segmented" role="radiogroup" aria-label="Number base">
           <label title="Binary"><input type="radio" name="base" value="2" checked>Base 2</label>
@@ -169,6 +173,54 @@
         </div>
       </aside>
       <div id="workspace">
+        <div id="rewrite-view" hidden>
+          <div class="rewrite-controls">
+            <form id="rewrite-form" novalidate>
+              <div class="rewrite-start-row">
+                <label for="rewrite-start">Starting number or string</label>
+                <input id="rewrite-start" type="text" inputmode="text" autocomplete="off" spellcheck="false" value="123456789" aria-describedby="rewrite-error" />
+                <div class="segmented" role="radiogroup" aria-label="Rewrite number base">
+                  <label><input type="radio" name="rewrite-base" value="2" checked>Base 2</label>
+                  <label><input type="radio" name="rewrite-base" value="3">Base 3</label>
+                  <label><input type="radio" name="rewrite-base" value="mixed">Mixed</label>
+                </div>
+                <button class="primary" id="rewrite-run" type="submit">Run rewrites</button>
+              </div>
+            </form>
+            <div class="rewrite-rule-editor">
+              <label for="rewrite-rules">Rewrite rules <span>one per line</span></label>
+              <textarea id="rewrite-rules" aria-label="Rewrite rules" spellcheck="false">ad -> d
+bd -> gd
+ae -> ea
+af -> eb
+ag -> fa
+be -> fb
+bf -> ga
+bg -> gb
+ce -> cb
+cf -> caa
+cg -> cab</textarea>
+            </div>
+            <div class="rewrite-options">
+              <label class="skipped"><input type="checkbox" id="group-rules">Combine repeated rule applications</label>
+              <button id="rewrite-reset" class="surface" type="button">Reset rules</button>
+            </div>
+            <p id="rewrite-error" role="alert" hidden></p>
+          </div>
+          <div class="rewrite-summary">
+            <span id="rewrite-state" role="status"></span>
+            <span>String <code id="rewrite-current-string"></code></span>
+            <span>Value <output id="rewrite-current-value"></output></span>
+          </div>
+          <div class="rewrite-stage">
+            <div id="rewrite-rows" class="rewrite-rows" aria-label="Rewrite rows"></div>
+          </div>
+          <div class="rewrite-navigation">
+            <button id="rewrite-previous" class="surface" type="button">Previous</button>
+            <span id="rewrite-position"></span>
+            <button id="rewrite-next" class="surface" type="button">Next</button>
+          </div>
+        </div>
         <div class="pair-bar pair-only">
           <div><span class="badge">A</span><strong id="name-a"></strong><span class="drag-hint"><i data-icon="Hand"></i>Drag to pan both</span></div>
           <button class="surface" id="align-match" title="Line up the first shared value"><i data-icon="AlignHorizontalSpaceAround"></i><span id="match-label"></span></button>
