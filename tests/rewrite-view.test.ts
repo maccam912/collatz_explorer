@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { alignmentOffsets } from '../src/rewrite-view.ts'
+import { alignmentOffsets, rewriteChangeRange } from '../src/rewrite-view.ts'
 
 test('row offsets preserve prefix matches when a rewrite shortens the string', () => {
   const rows = [{ string: 'caaad' }, { string: 'caad' }, { string: 'cad' }, { string: 'cd' }]
@@ -15,4 +15,10 @@ test('row offsets choose the alignment with the most matching digits', () => {
 
 test('empty input has no alignment', () => {
   assert.deepEqual(alignmentOffsets([]), [])
+})
+
+test('change ranges distinguish insertions, deletions, and no-op rewrites', () => {
+  assert.deepEqual(rewriteChangeRange('cbad', 'cbd'), { start: 2, beforeEnd: 3, end: 2 })
+  assert.deepEqual(rewriteChangeRange('cad', 'caad'), { start: 2, beforeEnd: 2, end: 3 })
+  assert.equal(rewriteChangeRange('cad', 'cad'), undefined)
 })

@@ -12,6 +12,7 @@ test('rewrite view shows editable rules and binary dot stacks with exact values'
   await openRewrite(page)
   await expect(page.locator('#rewrite-rules')).toHaveValue(/ad -> d[\s\S]*cg -> cab/)
   await page.locator('#rewrite-start').fill('6')
+  await expect(page.locator('.rewrite-row').first()).toHaveAttribute('data-string', 'cbad')
   await page.locator('#rewrite-run').click()
   const first = page.locator('.rewrite-row').first()
   await expect(first).toHaveAttribute('data-string', 'cbad')
@@ -23,6 +24,11 @@ test('rewrite view shows editable rules and binary dot stacks with exact values'
   await page.locator('#rewrite-next').click()
   await expect(page.locator('#rewrite-position')).toHaveText('Step 1 of 9')
   await expect(page.locator('.rewrite-row.selected')).toHaveAttribute('data-value', '3')
+  await expect(page.locator('#rewrite-before')).toHaveText('cbad')
+  await expect(page.locator('#rewrite-after')).toHaveText('cbd')
+  await expect(page.locator('.rewrite-row.selected .rewrite-deletion')).toHaveCount(1)
+  await page.locator('.rewrite-rule-activity').first().click()
+  await expect(page.locator('#rewrite-position')).toHaveText('Step 1 of 9')
 })
 
 test('base 3 uses taller ternary stacks and mixed mode preserves the value', async ({ page }) => {

@@ -22,6 +22,10 @@ export type RewriteRow = {
   applications: number
   /** String before the first application folded into this row. */
   firstString: string
+  /** Position of the rule in the parsed rule list. */
+  ruleIndex?: number
+  /** Offset of the rightmost match in the string before this application. */
+  matchIndex?: number
 }
 export type RewriteTrace = Readonly<{ rows: RewriteRow[], initial: string, stop: string }>
 
@@ -145,6 +149,7 @@ export function rewriteTrace(initial: string, rules: readonly RewriteRule[], opt
   const initialValue = rewriteValue(initial)
   const rows: RewriteRow[] = [{ string: initial, value: initialValue, applications: 0, firstString: initial }]
   const seen = new Map<string, number>([[initial, 0]])
+  const ruleIndexes = new Map(rules.map((rule, index) => [rule, index] as const))
   let current = initial
   let stop = ''
 
@@ -155,12 +160,15 @@ export function rewriteTrace(initial: string, rules: readonly RewriteRule[], opt
       break
     }
     const previous = rows.at(-1)!
+    const ruleIndex = ruleIndexes.get(next.rule)
     const grouped = options.group && previous.rule
       && previous.rule.from === next.rule.from && previous.rule.to === next.rule.to
     if (grouped) {
       previous.string = next.string
       previous.value = rewriteValue(next.string)
       previous.applications++
+      previous.ruleIndex = ruleIndex
+      previous.matchIndex = next.index
     } else {
       rows.push({
         string: next.string,
@@ -168,6 +176,8 @@ export function rewriteTrace(initial: string, rules: readonly RewriteRule[], opt
         rule: next.rule,
         applications: 1,
         firstString: current,
+        ruleIndex,
+        matchIndex: next.index,
       })
     }
     const prior = seen.get(next.string)

@@ -175,6 +175,10 @@
       <div id="workspace">
         <div id="rewrite-view" hidden>
           <div class="rewrite-controls">
+            <div class="rewrite-panel-heading">
+              <div><span class="rewrite-kicker">REWRITE LAB</span><h2>Playground</h2></div>
+              <span id="rewrite-live" class="rewrite-live" role="status"><i></i><span>Live</span></span>
+            </div>
             <form id="rewrite-form" novalidate>
               <div class="rewrite-start-row">
                 <label for="rewrite-start">Starting number or string</label>
@@ -184,11 +188,11 @@
                   <label><input type="radio" name="rewrite-base" value="3">Base 3</label>
                   <label><input type="radio" name="rewrite-base" value="mixed">Mixed</label>
                 </div>
-                <button class="primary" id="rewrite-run" type="submit">Run rewrites</button>
+                <button class="primary" id="rewrite-run" type="submit" title="Recompute now">Run now</button>
               </div>
             </form>
             <div class="rewrite-rule-editor">
-              <label for="rewrite-rules">Rewrite rules <span>one per line</span></label>
+              <div class="rewrite-editor-heading"><label for="rewrite-rules">Rules</label><span>rightmost match wins</span></div>
               <textarea id="rewrite-rules" aria-label="Rewrite rules" spellcheck="false">ad -> d
 bd -> gd
 ae -> ea
@@ -200,25 +204,46 @@ bg -> gb
 ce -> cb
 cf -> caa
 cg -> cab</textarea>
+              <p class="rewrite-help">One <code>left -&gt; right</code> per line. Use <code>#</code> for comments; an empty right side deletes.</p>
             </div>
             <div class="rewrite-options">
               <label class="skipped"><input type="checkbox" id="group-rules">Combine repeated rule applications</label>
+              <label class="rewrite-limit" for="rewrite-limit">Step limit <input id="rewrite-limit" type="number" min="1" max="2000" step="1" value="2000"></label>
               <button id="rewrite-reset" class="surface" type="button">Reset rules</button>
             </div>
             <p id="rewrite-error" role="alert" hidden></p>
+            <section class="rewrite-activity" aria-labelledby="rewrite-activity-heading">
+              <div class="rewrite-activity-heading"><h3 id="rewrite-activity-heading">Rule activity</h3><span id="rewrite-rule-count"></span></div>
+              <div id="rewrite-rule-list" class="rewrite-rule-list"></div>
+              <p class="rewrite-help">Select a used rule to jump to its first application.</p>
+            </section>
           </div>
-          <div class="rewrite-summary">
-            <span id="rewrite-state" role="status"></span>
-            <span>String <code id="rewrite-current-string"></code></span>
-            <span>Value <output id="rewrite-current-value"></output></span>
-          </div>
-          <div class="rewrite-stage">
-            <div id="rewrite-rows" class="rewrite-rows" aria-label="Rewrite rows"></div>
-          </div>
-          <div class="rewrite-navigation">
-            <button id="rewrite-previous" class="surface" type="button">Previous</button>
-            <span id="rewrite-position"></span>
-            <button id="rewrite-next" class="surface" type="button">Next</button>
+          <div class="rewrite-workspace">
+            <div class="rewrite-summary">
+              <span id="rewrite-state" role="status"></span>
+              <span>String <code id="rewrite-current-string"></code></span>
+              <span>Value <output id="rewrite-current-value"></output></span>
+            </div>
+            <div class="rewrite-stage">
+              <div id="rewrite-rows" class="rewrite-rows" aria-label="Rewrite rows"></div>
+            </div>
+            <div class="rewrite-detail" aria-live="polite">
+              <div class="rewrite-detail-heading"><strong id="rewrite-detail-step">Step 0</strong><span id="rewrite-detail-rule">Start</span></div>
+              <div class="rewrite-diff">
+                <div><span>Before</span><code id="rewrite-before"></code></div>
+                <div><span>After</span><code id="rewrite-after"></code></div>
+              </div>
+              <p id="rewrite-match"></p>
+            </div>
+            <div class="rewrite-navigation">
+              <button id="rewrite-first" class="surface" type="button">First</button>
+              <button id="rewrite-previous" class="surface" type="button">Previous</button>
+              <button id="rewrite-play" class="primary" type="button">Play</button>
+              <button id="rewrite-next" class="surface" type="button">Next</button>
+              <button id="rewrite-last" class="surface" type="button">Last</button>
+              <span id="rewrite-position"></span>
+              <label class="rewrite-speed">Speed <select id="rewrite-speed" aria-label="Playback speed"><option value="700">0.5×</option><option value="350" selected>1×</option><option value="175">2×</option></select></label>
+            </div>
           </div>
         </div>
         <div class="pair-bar pair-only">
@@ -278,6 +303,8 @@ cg -> cab</textarea>
       <p>Choose <strong>Align match</strong> to line up the first shared value. For 27 and 31, step 5 of A matches step 0 of B. Select either plot to inspect the two rows together. <strong>Reset offsets</strong> lines up the starts again. Choose <strong>Compare</strong> again to return to A alone.</p>
       <h3>Custom rules</h3>
       <p>Open <strong>Sequence rule</strong> and choose <strong>Apply rule</strong> to run both paths with your settings. For example, with d = 4, a = 3, b = 1 and c = 2, the path from 4 goes 4 → 13 → 6 → 3 → 1 → 0 → 1. Division rounds down. Custom paths can pass through 1 and 0. They stop at the first repeat or before a negative value. Odd and even shifts still follow parity.</p>
+      <h3>Rewrite playground</h3>
+      <p>Choose <strong>Rewrite</strong> to edit string-rewrite rules and watch the trace recompute as you type. Rules use <strong>left -&gt; right</strong>, one per line, and the rightmost match wins. The before/after panel and green highlights show each change; <strong>Rule activity</strong> jumps to a rule’s first use. Use <strong>Play</strong>, the step buttons, or arrow keys to inspect the path, and adjust the step limit to bound growing or cycling rules.</p>
       <h3>Accelerate odd steps</h3>
       <p>After 3n + 1, choose <strong>Halve once</strong> to divide by 2 once, or <strong>Until odd</strong> to keep halving until the result is odd. From 5, the next row is 16 with acceleration off, 8 with one halving, or 1 with all halvings. The stats count only the rows shown.</p>
       <h3>Row shifts</h3>

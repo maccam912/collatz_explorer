@@ -32,9 +32,9 @@ Choose **Compare**. The current start becomes A and the second field starts at 3
 
 ## Rewrite view
 
-Choose **Rewrite** to paste string-rewrite rules and step through their results. The start field accepts a positive decimal integer or a rewrite string using `a`, `b`, `c`, `d`, `e`, `f` and `g`; `◁` and `▷` are accepted as the beginning and end markers. Decimal starts use **Base 2**, **Base 3**, or the shorter exact encoding in **Mixed** mode.
+Choose **Rewrite** to open the live rewrite playground. The start field accepts a positive decimal integer or a rewrite string using `a`, `b`, `c`, `d`, `e`, `f` and `g`; `◁` and `▷` are accepted as the beginning and end markers. Decimal starts use **Base 2**, **Base 3**, or the shorter exact encoding in **Mixed** mode.
 
-Rules use one `left -> right` pair per line and apply at the rightmost match. Each vertical row shows the rewrite, resulting string, and exact decimal value. Binary digits use two dot stacks and ternary digits use three; the white dot indicates the digit value. Rows align to maximize matching digits. **Combine repeated rule applications** folds consecutive uses of the same rule into one displayed step. The original **Sequence** view remains available through the view switch.
+Rules use one `left -> right` pair per line and apply at the rightmost match. Editing the start, rules, grouping option, or step limit recomputes the trace automatically after a short pause; **Run now** recomputes immediately. Each vertical row shows the rewrite, resulting string, and exact decimal value. Binary digits use two dot stacks and ternary digits use three; the white dot indicates the digit value. Rows align to maximize matching digits, with green highlights and a before/after panel identifying the changed symbols. **Rule activity** counts applications and jumps to a rule’s first use. **Combine repeated rule applications** folds consecutive uses of the same rule into one displayed step. Use **Play**, the navigation buttons, or arrow keys to move through the trace. The original **Sequence** view remains available through the view switch.
 
 ## Reading the grid
 

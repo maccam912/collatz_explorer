@@ -3,6 +3,20 @@ import type { RewriteRow } from './rewrite.ts'
 export const REWRITE_CELL_WIDTH = 28
 const digitSymbols = new Set('abcefg')
 
+/** Return the changed middle of two strings, including both string endpoints. */
+export function rewriteChangeRange(before: string, after: string) {
+  if (before === after) return undefined
+  let start = 0
+  while (start < before.length && start < after.length && before[start] === after[start]) start++
+  let beforeEnd = before.length
+  let afterEnd = after.length
+  while (beforeEnd > start && afterEnd > start && before[beforeEnd - 1] === after[afterEnd - 1]) {
+    beforeEnd--
+    afterEnd--
+  }
+  return { start, beforeEnd, end: afterEnd }
+}
+
 /**
  * Choose each row's horizontal offset by maximizing exact digit matches with
  * the preceding row. Marker matches and then the smallest shift break ties.
@@ -60,11 +74,17 @@ export function renderRewriteRows(container: HTMLElement, rows: readonly Rewrite
 
   rows.forEach((row, index) => {
     const element = document.createElement('div')
+    const change = row.rule ? rewriteChangeRange(row.firstString, row.string) : undefined
     element.className = 'rewrite-row' + (index === selected ? ' selected' : '')
     element.dataset.row = String(index)
     element.dataset.string = row.string
     element.dataset.value = row.value.toString()
     element.dataset.applications = String(row.applications)
+    if (row.ruleIndex !== undefined) element.dataset.ruleIndex = String(row.ruleIndex)
+    if (change) {
+      element.dataset.changeStart = String(change.start)
+      element.dataset.changeEnd = String(change.end)
+    }
     element.tabIndex = 0
     element.setAttribute('role', 'button')
     element.setAttribute('aria-label', `Step ${index}, value ${row.value}, ${row.string}`)
@@ -92,9 +112,11 @@ export function renderRewriteRows(container: HTMLElement, rows: readonly Rewrite
     stringElement.setAttribute('aria-label', row.string)
     for (const [column, symbol] of [...row.string].entries()) {
       const x = (offsets[index] - left + column) * REWRITE_CELL_WIDTH
+      const changed = change && (column >= change.start && column < change.end
+        || change.start === change.end && column === Math.min(change.start, row.string.length - 1))
       if (symbol === 'c' || symbol === 'd') {
         const marker = document.createElement('span')
-        marker.className = 'rewrite-marker'
+        marker.className = 'rewrite-marker' + (changed ? ' changed' : '')
         marker.dataset.symbol = symbol
         marker.style.left = `${x}px`
         marker.textContent = symbol === 'c' ? '◁' : '▷'
@@ -106,7 +128,7 @@ export function renderRewriteRows(container: HTMLElement, rows: readonly Rewrite
       const base = 'efg'.includes(symbol) ? 3 : 2
       const digit = base === 2 ? (symbol === 'a' ? 0 : 1) : 'efg'.indexOf(symbol)
       const digitElement = document.createElement('span')
-      digitElement.className = 'rewrite-digit'
+      digitElement.className = 'rewrite-digit' + (changed ? ' changed' : '')
       digitElement.dataset.base = String(base)
       digitElement.dataset.digit = String(digit)
       digitElement.style.left = `${x + 8}px`
@@ -120,6 +142,14 @@ export function renderRewriteRows(container: HTMLElement, rows: readonly Rewrite
         digitElement.append(dot)
       }
       stringElement.append(digitElement)
+    }
+    if (change && change.start === change.end) {
+      const deletion = document.createElement('span')
+      deletion.className = 'rewrite-deletion'
+      deletion.style.left = `${(offsets[index] - left + change.start) * REWRITE_CELL_WIDTH + 8}px`
+      deletion.textContent = '−'
+      deletion.setAttribute('aria-label', 'Deleted rewrite symbols')
+      stringElement.append(deletion)
     }
     element.append(meta, stringElement)
     fragment.append(element)

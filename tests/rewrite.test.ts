@@ -50,6 +50,8 @@ test('rules parse, reject invalid symbols, and apply at the rightmost match', ()
 test('the default rules trace 6 through the accelerated Collatz path', () => {
   const trace = rewriteTrace('cbad', parseRewriteRules(DEFAULT_REWRITE_RULES))
   assert.deepEqual(trace.rows.map(row => row.value), [6n, 3n, 5n, 5n, 8n, 8n, 4n, 4n, 2n, 1n])
+  assert.equal(trace.rows[1].ruleIndex, 0)
+  assert.equal(trace.rows[1].matchIndex, 2)
   assert.equal(trace.stop, 'Reached 1')
 })
 
